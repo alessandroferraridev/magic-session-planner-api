@@ -1,9 +1,11 @@
 name: Staging smoke
 
-# Runs after Vercel finishes a production deployment of the staging project
-# (branch dev), or on demand. Checks the public staging hostname only.
+# Runs after Vercel reports a successful deployment of the staging project
+# (repository_dispatch from the Vercel GitHub integration), or on demand.
+# Checks the public staging hostname only.
 on:
-  deployment_status:
+  repository_dispatch:
+    types: [vercel.deployment.success]
   workflow_dispatch:
 
 permissions:
@@ -14,8 +16,7 @@ jobs:
     name: Staging smoke check
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment.environment, 'msp-api-staging'))
+      contains(toJSON(github.event.client_payload), 'msp-api-staging')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -38,4 +39,4 @@ jobs:
           test "$code" = 404
           jq -e '.code == "NOT_FOUND" and (.requestId | length > 0)' /tmp/nf.json
       - run: |
-          echo "Staging \`$BASE_URL\` healthy for \`${{ github.event.deployment.sha || github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Staging \`$BASE_URL\` healthy for \`${{ github.event.client_payload.git.sha || github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
