@@ -1,5 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 
 export const BEARER_SCHEME = 'bearer';
@@ -25,7 +29,8 @@ export function buildOpenApiDocument(
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
-        description: 'Application access token issued after Google/Apple sign-in',
+        description:
+          'Application access token issued after Google/Apple sign-in',
       },
       BEARER_SCHEME,
     )
