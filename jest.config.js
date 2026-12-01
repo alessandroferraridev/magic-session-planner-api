@@ -42,6 +42,7 @@ export default {
     '!src/main.ts',
     '!src/database/migrate.ts',
     '!src/openapi/export.ts',
+    '!src/formats/catalogue/export.ts',
   ],
   coverageReporters: ['text-summary', 'lcov'],
   coverageThreshold: {
