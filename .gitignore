@@ -22,4 +22,4 @@ pgdata/
 Thumbs.db
 
 # Generated OpenAPI export (published by CI as an artifact)
-openapi/
+/openapi/
