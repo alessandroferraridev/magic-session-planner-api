@@ -31,7 +31,7 @@ jobs:
         run: |
           expected="${GITHUB_SHA:0:12}"
           for i in $(seq 1 60); do
-            served=$(curl -fsS -o /dev/null -D - "$BASE_URL/health/live" | tr -d '' | awk -F': ' 'tolower($1)=="x-api-revision"{print $2}') || true
+            served=$(curl -fsS -o /dev/null -D - "$BASE_URL/health/live" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-api-revision"{print $2}') || true
             echo "attempt $i: serving ${served:-unknown}, expecting $expected"
             [ "$served" = "$expected" ] && exit 0
             sleep 15
