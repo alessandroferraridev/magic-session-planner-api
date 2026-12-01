@@ -1,0 +1,41 @@
+name: Staging smoke
+
+# Runs after Vercel finishes a production deployment of the staging project
+# (branch dev), or on demand. Checks the public staging hostname only.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Staging smoke check
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment.environment, 'msp-api-staging'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: ${{ vars.STAGING_API_URL }}
+    steps:
+      - name: Liveness
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$BASE_URL/health/live"
+      - name: Readiness (database, PostGIS, migrations)
+        run: |
+          body=$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$BASE_URL/health/ready")
+          echo "$body"
+          test "$body" = '{"status":"ok","checks":{"database":"up","schema":"current"}}'
+      - name: Swagger UI and OpenAPI JSON are exposed on staging
+        run: |
+          curl -fsS "$BASE_URL/docs" | grep -q 'swagger-ui'
+          curl -fsS "$BASE_URL/docs-json" | jq -e '.openapi and .paths["/health/ready"]' > /dev/null
+      - name: Errors use the documented envelope
+        run: |
+          code=$(curl -s -o /tmp/nf.json -w '%{http_code}' "$BASE_URL/v1/does-not-exist")
+          test "$code" = 404
+          jq -e '.code == "NOT_FOUND" and (.requestId | length > 0)' /tmp/nf.json
+      - run: |
+          echo "Staging \`$BASE_URL\` healthy for \`${{ github.event.deployment.sha || github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"

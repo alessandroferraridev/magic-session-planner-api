@@ -13,7 +13,7 @@ Start with the [shared development plan](../magic-session-planner-docs/README.md
 | Logging | `nestjs-pino` JSON logs; credentials, tokens, coordinates, addresses and emails redacted; request bodies and query strings never logged; `X-Request-Id` on every response |
 | HTTP contract | Global `ValidationPipe` (whitelist, unknown fields rejected), error envelope `{ code, message, fieldErrors?, requestId }`, 16 KiB JSON body limit (`413 PAYLOAD_TOO_LARGE`), business routes under `/v1` |
 | Health | `GET /health/live` (process only) and `GET /health/ready` (database reachable, PostGIS installed, no pending migration); `503` with minimal status when not ready |
-| Database | PostgreSQL 17 + PostGIS 3.5 via Docker Compose, TypeORM 1.x, explicit migration list, initial `EnablePostgis` migration; lazy connection so liveness never depends on the database |
+| Database | PostgreSQL 18 + PostGIS 3.6 via Docker Compose (same major as Neon), TypeORM 1.x, explicit migration list, initial `EnablePostgis` migration; lazy connection so liveness never depends on the database |
 | OpenAPI | `@nestjs/swagger`: Swagger UI at `/docs`, JSON at `/docs-json`, bearer scheme declared; no YAML route; both routes absent when `APP_ENV=production`; CI exports `openapi.json` as an artifact |
 | Tests | Jest (native ESM) unit, integration and Supertest HTTP E2E suites against real PostGIS, coverage gates 80/75 |
 | CI | GitHub Actions on standard `ubuntu-latest` runners |
@@ -30,7 +30,7 @@ Authentication, sessions and the other feature modules arrive in later roadmap s
 ```bash
 npm ci
 cp .env.example .env          # local defaults; never commit .env
-npm run db:up                 # starts postgis/postgis:17-3.5 on 127.0.0.1:5432
+npm run db:up                 # starts postgis/postgis:18-3.6 on 127.0.0.1:5432
 npm run build
 npm run migration:run         # controlled step, never automatic on startup
 npm run start:dev             # http://localhost:3000
@@ -44,7 +44,7 @@ curl http://localhost:3000/health/ready   # {"status":"ok","checks":{"database":
 open http://localhost:3000/docs           # Swagger UI (not in production)
 ```
 
-Set `POSTGRES_PORT` before `npm run db:up` if port 5432 is taken (and update `DATABASE_URL`/`TEST_DATABASE_ADMIN_URL`). Stop the database with `npm run db:down` (data is kept in the `pgdata` volume).
+Set `POSTGRES_PORT` before `npm run db:up` if port 5432 is taken (and update `DATABASE_URL`/`TEST_DATABASE_ADMIN_URL`). Stop the database with `npm run db:down` (data is kept in the `pgdata18` volume).
 
 ### Reaching the API from a phone or emulator
 
@@ -84,6 +84,23 @@ Integration and E2E suites need the Compose database running (`npm run db:up`). 
 
 Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it to `src/database/migrations/index.ts`. Migrations are listed explicitly (no globs) so they work in compiled output, tests and bundled serverless deployments. The integration suite applies all migrations from empty, re-runs them as a no-op and reverts/re-applies the last one.
 
+## Deployed environments
+
+| | Staging | Production |
+| --- | --- | --- |
+| Vercel project (Hobby, `fra1`) | `msp-api-staging` | `msp-api-production` |
+| Deploys from | every push to `dev` (Git integration) | `main` (release merges only) |
+| Public URL | https://msp-api-staging.vercel.app | assigned at first release |
+| Neon project (Free, `aws-eu-central-1`, PostgreSQL 18 + PostGIS 3.6) | `msp-staging` | `msp-production` |
+| `APP_ENV` / Swagger | `staging` / `/docs` and `/docs-json` on | `production` / off |
+
+- Runtime variables live in each Vercel project (Production target): `APP_ENV`, `DATABASE_URL` (Neon **pooled** URL, sensitive), `DATABASE_SSL=true`, `DATABASE_POOL_MAX=2`, `LOG_LEVEL`. Nothing is committed.
+- Preview deployments are disabled and only each project's production branch builds, so feature branches never reach a deployed database. Unique deployment URLs stay behind Vercel Authentication; only the project's production hostname is public.
+- Migrations are a controlled step: run **Actions → Migrate database** (`workflow_dispatch`, choose the environment). It uses the GitHub Environment secret `DATABASE_URL_DIRECT` (Neon direct URL). Run it after merging a migration and before relying on the code that needs it; readiness reports `schema: pending` until then.
+- **Staging smoke** runs automatically when Vercel reports a successful staging deployment (and on demand): liveness, readiness (`database: up`, `schema: current`), Swagger/OpenAPI exposure and the error envelope against `vars.STAGING_API_URL`.
+- On Vercel, `/docs` loads Swagger UI `swagger-ui-dist` (version pinned to the installed package, checked by a unit test) from jsDelivr because function bundles do not include its static files; locally it is self-hosted.
+- All plans are free tiers with no billing; see the [operations policy](../magic-session-planner-docs/operations.md) for quotas.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `dev`/`main`, on standard `ubuntu-latest` runners only, cancelling superseded runs:
@@ -98,7 +115,6 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 
 ## Not yet done for step 1
 
-- Vercel staging/production projects (Frankfurt) with Neon Free PostGIS, pooled/direct connection validation, staging deployment from `dev` and its smoke check.
 - Workflow/Nest durable command prototype and crash-recovery validation.
 - Versioned format catalogue seed data and generated client metadata.
 - Required status checks in the GitHub rulesets (add the check names above once they have passed on `dev`).
