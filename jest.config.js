@@ -42,6 +42,9 @@ export default {
     '!src/main.ts',
     '!src/database/migrate.ts',
     '!src/openapi/export.ts',
+    // Workflow directives only run under the SWC plugin; verified on the
+    // real runtime (local server and Vercel staging), not in Jest.
+    '!src/workflows/**',
   ],
   coverageReporters: ['text-summary', 'lcov'],
   coverageThreshold: {

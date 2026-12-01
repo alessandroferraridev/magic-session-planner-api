@@ -1,5 +1,5 @@
 import { getStepMetadata, sleep } from 'workflow';
-import { loadConfig } from '../config/app-config.js';
+import { stepDatabaseConfig } from '../commands/step-database-config.js';
 import {
   createPgPool,
   pgTransactionRunner,
@@ -33,7 +33,7 @@ export async function commandProbeWorkflow(
 
 let pool: ReturnType<typeof createPgPool> | undefined;
 function transaction() {
-  pool ??= createPgPool({ ...loadConfig(process.env).database, poolMax: 1 });
+  pool ??= createPgPool(stepDatabaseConfig(process.env));
   return pgTransactionRunner(pool);
 }
 
