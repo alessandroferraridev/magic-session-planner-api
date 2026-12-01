@@ -59,6 +59,38 @@ describe.each([
   });
 });
 
+describe('OpenAPI on a deployed function (VERCEL set)', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    process.env.VERCEL = '1';
+    app = await startTestApp(
+      testConfig(UNREACHABLE_DB, { APP_ENV: 'staging', DATABASE_SSL: 'true' }),
+    );
+  });
+
+  afterAll(async () => {
+    delete process.env.VERCEL;
+    await app?.close();
+  });
+
+  it('serves a Swagger UI page with pinned CDN assets', async () => {
+    const res = await request(app.getHttpServer()).get('/docs').expect(200);
+    expect(res.headers['content-type']).toMatch('text/html');
+    expect(res.text).toContain('cdn.jsdelivr.net/npm/swagger-ui-dist@');
+    expect(res.text).not.toContain('./docs/swagger-ui-bundle.js');
+  });
+
+  it('still serves the OpenAPI JSON document', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/docs-json')
+      .expect(200);
+    await expect(
+      SwaggerParser.validate(structuredClone(res.body)),
+    ).resolves.toBeDefined();
+  });
+});
+
 describe('OpenAPI exposure in production', () => {
   let app: NestExpressApplication;
 

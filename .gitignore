@@ -23,3 +23,6 @@ Thumbs.db
 
 # Generated OpenAPI export (published by CI as an artifact)
 /openapi/
+
+# Vercel CLI link
+.vercel/

@@ -34,7 +34,10 @@ export function configureApp(
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
   app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();
-  if (config.apiDocsEnabled) setupOpenApi(app, apiVersion());
+  if (config.apiDocsEnabled) {
+    // VERCEL is set by the platform in every deployed function.
+    setupOpenApi(app, apiVersion(), process.env.VERCEL ? 'cdn' : 'local');
+  }
   return app;
 }
 
@@ -59,10 +62,11 @@ function registerNotFoundFallback(app: NestExpressApplication): void {
 export async function createApp(
   config: AppConfig,
   extra: Pick<ModuleMetadata, 'imports'> = {},
+  factory: Pick<typeof NestFactory, 'create'> = NestFactory,
 ): Promise<NestExpressApplication> {
   const root = AppModule.register(config);
   root.imports = [...(root.imports ?? []), ...(extra.imports ?? [])];
-  const app = await NestFactory.create<NestExpressApplication>(root, {
+  const app = await factory.create<NestExpressApplication>(root, {
     bufferLogs: true,
     bodyParser: false,
   });
