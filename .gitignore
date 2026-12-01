@@ -26,3 +26,9 @@ Thumbs.db
 
 # Generated format catalogue client snapshot (published by CI as an artifact)
 /catalogue/
+
+# Vercel CLI link
+.vercel/
+
+.vercel
+.env*
