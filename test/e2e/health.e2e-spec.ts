@@ -43,6 +43,11 @@ describe('health over HTTP with a migrated PostGIS database', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
+  it('reports the deployed revision on health routes', async () => {
+    const res = await request(app.getHttpServer()).get('/health/live');
+    expect(res.headers['x-api-revision']).toBe('local');
+  });
+
   it('echoes a client request ID and generates one otherwise', async () => {
     const echoed = await request(app.getHttpServer())
       .get('/health/live')
