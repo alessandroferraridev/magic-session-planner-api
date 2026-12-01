@@ -36,7 +36,12 @@ export type Medium = (typeof MEDIA)[number];
 export const CLIENTS = ['arena', 'mtgo', 'host-declared'] as const;
 export type Client = (typeof CLIENTS)[number];
 
-export const PLAY_INTENTS = ['learning', 'casual', 'tuned', 'competitive'] as const;
+export const PLAY_INTENTS = [
+  'learning',
+  'casual',
+  'tuned',
+  'competitive',
+] as const;
 export type PlayIntent = (typeof PLAY_INTENTS)[number];
 
 export const GAME_MODES = [
