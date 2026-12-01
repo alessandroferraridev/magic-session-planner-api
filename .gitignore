@@ -24,8 +24,8 @@ Thumbs.db
 # Generated OpenAPI export (published by CI as an artifact)
 /openapi/
 
+# Generated format catalogue client snapshot (published by CI as an artifact)
+/catalogue/
+
 # Vercel CLI link
 .vercel/
-
-.vercel
-.env*

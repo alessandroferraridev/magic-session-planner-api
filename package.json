@@ -23,8 +23,10 @@
     "migration:revert": "node dist/database/migrate.js revert",
     "migration:show": "node dist/database/migrate.js show",
     "openapi:export": "node dist/openapi/export.js openapi/openapi.json",
+    "catalogue:export": "node dist/formats/catalogue/export.js catalogue/format-catalogue.json",
     "test": "npm run test:unit",
     "test:unit": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects unit",
+    "test:catalogue": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects unit src/formats",
     "test:integration": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects integration --runInBand",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects e2e --runInBand",
     "test:coverage": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage --runInBand"
