@@ -2,14 +2,103 @@
 
 NestJS API for managing Magic: The Gathering venues, scheduled sessions, nearby discovery, and seat allocation.
 
-## Planned stack
+Start with the [shared development plan](../magic-session-planner-docs/README.md) and the [development roadmap](../magic-session-planner-docs/development-roadmap.md). The documentation lives in the separate `magic-session-planner-docs` repository; clone it alongside this one so relative links resolve. Use feature branches from the protected default `dev` branch and pull requests, following the [Git workflow](../magic-session-planner-docs/git-workflow.md).
 
-NestJS and TypeScript, PostgreSQL with PostGIS, TypeORM migrations, and REST with OpenAPI. Authentication uses Google and Apple only, integrated directly with NestJS-owned users and sessions; explicit linking and immediate revocation follow the shared authentication specification. The audience is 18+ by self-declaration. Deploy to Vercel Hobby with Neon Free PostgreSQL/PostGIS; use Workflow/Nest and Expo push for durable notifications without polling. Discovery is city-only and exact location is restricted to hosts/approved participants. Seat requests require host approval. At session creation, the host chooses whether to play, which is the default, or only provide the table without occupying a seat. Session participation changes use database transactions to prevent overbooking.
+## Current state (roadmap step 1, first increment)
 
-## Development plan
+| Area | Implemented |
+| --- | --- |
+| Framework | NestJS 12 (ESM), TypeScript strict, oxlint (type-aware), Prettier |
+| Configuration | Validated at startup (`src/config/app-config.ts`); invalid values stop the process and errors never echo values |
+| Logging | `nestjs-pino` JSON logs; credentials, tokens, coordinates, addresses and emails redacted; request bodies and query strings never logged; `X-Request-Id` on every response |
+| HTTP contract | Global `ValidationPipe` (whitelist, unknown fields rejected), error envelope `{ code, message, fieldErrors?, requestId }`, 16 KiB JSON body limit (`413 PAYLOAD_TOO_LARGE`), business routes under `/v1` |
+| Health | `GET /health/live` (process only) and `GET /health/ready` (database reachable, PostGIS installed, no pending migration); `503` with minimal status when not ready |
+| Database | PostgreSQL 17 + PostGIS 3.5 via Docker Compose, TypeORM 1.x, explicit migration list, initial `EnablePostgis` migration; lazy connection so liveness never depends on the database |
+| OpenAPI | `@nestjs/swagger`: Swagger UI at `/docs`, JSON at `/docs-json`, bearer scheme declared; no YAML route; both routes absent when `APP_ENV=production`; CI exports `openapi.json` as an artifact |
+| Tests | Jest (native ESM) unit, integration and Supertest HTTP E2E suites against real PostGIS, coverage gates 80/75 |
+| CI | GitHub Actions on standard `ubuntu-latest` runners |
 
-Start with the [shared development plan](../magic-session-planner-docs/README.md), then follow the [development roadmap](../magic-session-planner-docs/development-roadmap.md). The documentation is maintained in the separate `magic-session-planner-docs` repository. Clone it alongside this repository to use these relative links locally.
+Authentication, sessions and the other feature modules arrive in later roadmap steps; no business route exists yet.
 
-Use feature branches from the protected default `dev` branch and pull requests; `main` contains release milestones. Framework setup, dependency installation, and application code are planned for roadmap step 1; there are no run or build commands yet.
+## Prerequisites
 
-See the [accepted authentication policy](../magic-session-planner-docs/authentication.md), [operating/retention policy](../magic-session-planner-docs/operations.md), and [implementation roadmap](../magic-session-planner-docs/development-roadmap.md). Support all format families through the [versioned format/configuration specification](../magic-session-planner-docs/formats.md), including official, community, historical, custom and physical device-play gatherings. No product decision remains open. Unit, integration and E2E suites are required from scaffolding; none exists yet.
+- Node.js 24 LTS (see `.nvmrc`; Node 26 also works locally) and npm 11+
+- Docker with Compose v2 (for the local PostGIS database and DB test suites)
+
+## Local setup
+
+```bash
+npm ci
+cp .env.example .env          # local defaults; never commit .env
+npm run db:up                 # starts postgis/postgis:17-3.5 on 127.0.0.1:5432
+npm run build
+npm run migration:run         # controlled step, never automatic on startup
+npm run start:dev             # http://localhost:3000
+```
+
+Check it:
+
+```bash
+curl http://localhost:3000/health/live
+curl http://localhost:3000/health/ready   # {"status":"ok","checks":{"database":"up","schema":"current"}}
+open http://localhost:3000/docs           # Swagger UI (not in production)
+```
+
+Set `POSTGRES_PORT` before `npm run db:up` if port 5432 is taken (and update `DATABASE_URL`/`TEST_DATABASE_ADMIN_URL`). Stop the database with `npm run db:down` (data is kept in the `pgdata` volume).
+
+### Reaching the API from a phone or emulator
+
+The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `http://10.0.2.2:3000`; the iOS simulator uses `http://localhost:3000`; physical devices use the computer's LAN address (for example `http://192.168.1.20:3000`) on the same network, with the OS firewall allowing inbound TCP 3000. See the app repository README for the matching app variable.
+
+## Environment variables
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `APP_ENV` | yes | | `local`, `test`, `staging` or `production`. Controls Swagger exposure; `NODE_ENV` is never used for this |
+| `PORT` | no | `3000` | |
+| `DATABASE_URL` | yes | | `postgres://` URL |
+| `DATABASE_POOL_MAX` | no | `5` | 1-20; keep small on serverless |
+| `DATABASE_SSL` | no | `false` | must be `true` in staging and production |
+| `DATABASE_CONNECT_TIMEOUT_MS` | no | `3000` | bounds readiness latency when the database is down |
+| `LOG_LEVEL` | no | `info` | pino level or `silent` |
+| `TEST_DATABASE_ADMIN_URL` | tests only | `postgres://msp:msp_local_only@localhost:5432/postgres` | loopback hosts only |
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run lint` / `npm run format:check` / `npm run typecheck` | Static checks |
+| `npm run build` | Compile to `dist/` |
+| `npm run migration:run` / `migration:revert` / `migration:show` | Migration runner (`dist/database/migrate.js`), uses the validated config; `show` exits 2 when migrations are pending |
+| `npm run openapi:export` | Writes `openapi/openapi.json` with the same builder as `/docs-json` (no database needed) |
+| `npm run test:unit` | Unit specs beside the source (`src/**/*.spec.ts`) and test helpers; no database |
+| `npm run test:integration` | `test/integration`: migrations and readiness against real PostGIS |
+| `npm run test:e2e` | `test/e2e`: complete Nest app over HTTP with Supertest against real PostGIS |
+| `npm run test:coverage` | All suites with the 80% statements/functions/lines and 75% branches gates |
+
+### Database test lifecycle
+
+Integration and E2E suites need the Compose database running (`npm run db:up`). Each suite creates its own empty database (`msp_test_<time>_<random>`, from `template0`, so PostGIS is installed by the real migration), and drops it with `WITH (FORCE)` afterwards, on success or failure. The helper refuses any non-loopback server before creating or dropping anything. Suites run with `--runInBand`. Jest runs in native ESM mode (`--experimental-vm-modules`) because NestJS 12 packages are ESM-only; import `jest`/`expect` from `@jest/globals` in specs.
+
+### Adding a migration
+
+Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it to `src/database/migrations/index.ts`. Migrations are listed explicitly (no globs) so they work in compiled output, tests and bundled serverless deployments. The integration suite applies all migrations from empty, re-runs them as a no-op and reverts/re-applies the last one.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `dev`/`main`, on standard `ubuntu-latest` runners only, cancelling superseded runs:
+
+| Job (check name) | Content |
+| --- | --- |
+| `Lint, typecheck, build, OpenAPI` | Prettier check, oxlint, `tsc`, build, OpenAPI export uploaded as an artifact kept 7 days |
+| `Unit tests` | `npm run test:unit` |
+| `Integration tests` | Migration runner against an empty PostGIS service container, then `npm run test:integration` |
+| `HTTP E2E tests` | `npm run test:e2e` against a PostGIS service container |
+| `Coverage gates` | `npm run test:coverage` |
+
+## Not yet done for step 1
+
+- Vercel staging/production projects (Frankfurt) with Neon Free PostGIS, pooled/direct connection validation, staging deployment from `dev` and its smoke check.
+- Workflow/Nest durable command prototype and crash-recovery validation.
+- Versioned format catalogue seed data and generated client metadata.
+- Required status checks in the GitHub rulesets (add the check names above once they have passed on `dev`).

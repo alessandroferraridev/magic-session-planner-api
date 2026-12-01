@@ -1,0 +1,159 @@
+import { plainToInstance, Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsString,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+export const DEPLOYMENT_ENVIRONMENTS = [
+  'local',
+  'test',
+  'staging',
+  'production',
+] as const;
+export type DeploymentEnvironment = (typeof DEPLOYMENT_ENVIRONMENTS)[number];
+
+export const LOG_LEVELS = [
+  'fatal',
+  'error',
+  'warn',
+  'info',
+  'debug',
+  'trace',
+  'silent',
+] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+const toBoolean = ({ value }: { value: unknown }): unknown => {
+  if (typeof value !== 'string') return value;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return value;
+};
+
+const toInt = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' && /^\d+$/.test(value.trim())
+    ? Number(value.trim())
+    : value;
+
+/**
+ * Raw process environment contract. Every variable is validated at startup;
+ * an invalid or missing value stops the process before it serves traffic.
+ */
+class EnvironmentVariables {
+  /** Explicit deployment environment. Never inferred from NODE_ENV. */
+  @IsIn(DEPLOYMENT_ENVIRONMENTS)
+  APP_ENV: DeploymentEnvironment;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT = 3000;
+
+  @IsString()
+  DATABASE_URL: string;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  DATABASE_POOL_MAX = 5;
+
+  @Transform(toBoolean)
+  @IsBoolean()
+  DATABASE_SSL = false;
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(100)
+  @Max(30000)
+  DATABASE_CONNECT_TIMEOUT_MS = 3000;
+
+  @IsIn(LOG_LEVELS)
+  LOG_LEVEL: LogLevel = 'info';
+}
+
+export interface AppConfig {
+  readonly appEnv: DeploymentEnvironment;
+  readonly port: number;
+  readonly database: {
+    readonly url: string;
+    readonly poolMax: number;
+    readonly ssl: boolean;
+    readonly connectTimeoutMs: number;
+  };
+  readonly logLevel: LogLevel;
+  /** Swagger UI and OpenAPI JSON routes are never registered in production. */
+  readonly apiDocsEnabled: boolean;
+}
+
+export const APP_CONFIG = Symbol('APP_CONFIG');
+
+export class ConfigValidationError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`Invalid environment configuration:\n- ${problems.join('\n- ')}`);
+    this.name = 'ConfigValidationError';
+  }
+}
+
+const isPostgresUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'postgres:' || url.protocol === 'postgresql:') &&
+      url.hostname.length > 0 &&
+      url.pathname.length > 1
+    );
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Validates and normalizes raw environment variables.
+ * Error messages name the variable but never echo its value, so secrets such
+ * as DATABASE_URL cannot leak into startup logs.
+ */
+export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
+  const env = plainToInstance(EnvironmentVariables, { ...raw });
+  const problems = validateSync(env, { whitelist: false }).map(
+    (error) => `${error.property} is invalid`,
+  );
+
+  if (
+    typeof env.DATABASE_URL === 'string' &&
+    !isPostgresUrl(env.DATABASE_URL)
+  ) {
+    problems.push(
+      'DATABASE_URL must be a postgres:// URL with a database name',
+    );
+  }
+
+  const remote = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
+  if (remote && env.DATABASE_SSL !== true) {
+    problems.push('DATABASE_SSL must be true in staging and production');
+  }
+
+  if (problems.length > 0) {
+    throw new ConfigValidationError(problems);
+  }
+
+  return Object.freeze({
+    appEnv: env.APP_ENV,
+    port: env.PORT,
+    database: Object.freeze({
+      url: env.DATABASE_URL,
+      poolMax: env.DATABASE_POOL_MAX,
+      ssl: env.DATABASE_SSL,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+    }),
+    logLevel: env.LOG_LEVEL,
+    apiDocsEnabled: env.APP_ENV !== 'production',
+  });
+}

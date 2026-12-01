@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from 'nestjs-pino';
+import type { ModuleMetadata } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { defaultMessage, ErrorCode } from './common/errors/api-error.js';
+import { AppModule } from './app.module.js';
+import { requestIdMiddleware } from './common/logging/logger-options.js';
+import { createValidationPipe } from './common/validation/validation.js';
+import type { AppConfig } from './config/app-config.js';
+import { setupOpenApi } from './openapi/openapi.js';
+
+export const API_PREFIX = 'v1';
+/** Maximum public business DTO body (see admission limits). */
+export const JSON_BODY_LIMIT = '16kb';
+
+export function apiVersion(): string {
+  const pkg = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  ) as { version?: string };
+  return pkg.version ?? '0.0.0';
+}
+
+/** Applies cross-cutting HTTP configuration shared by main and tests. */
+export function configureApp(
+  app: NestExpressApplication,
+  config: AppConfig,
+): NestExpressApplication {
+  app.useLogger(app.get(Logger));
+  app.use(requestIdMiddleware);
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  app.disable('x-powered-by');
+  app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
+  app.useGlobalPipes(createValidationPipe());
+  app.enableShutdownHooks();
+  if (config.apiDocsEnabled) setupOpenApi(app, apiVersion());
+  return app;
+}
+
+/**
+ * Paths outside the /v1 prefix (and disabled docs routes) would otherwise get
+ * Express' HTML 404. Registered after init so it runs after every route.
+ */
+function registerNotFoundFallback(app: NestExpressApplication): void {
+  app.use((req: Request & { id?: unknown }, res: Response) => {
+    res.status(404).json({
+      code: ErrorCode.NOT_FOUND,
+      message: defaultMessage(ErrorCode.NOT_FOUND),
+      requestId: typeof req.id === 'string' ? req.id : 'unknown',
+    });
+  });
+}
+
+/**
+ * Creates and initializes a fully configured application.
+ * `imports` lets tests add modules.
+ */
+export async function createApp(
+  config: AppConfig,
+  extra: Pick<ModuleMetadata, 'imports'> = {},
+): Promise<NestExpressApplication> {
+  const root = AppModule.register(config);
+  root.imports = [...(root.imports ?? []), ...(extra.imports ?? [])];
+  const app = await NestFactory.create<NestExpressApplication>(root, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
+  configureApp(app, config);
+  await app.init();
+  registerNotFoundFallback(app);
+  return app;
+}

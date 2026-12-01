@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Test-only credentials for the ephemeral service container.
+  TEST_DATABASE_ADMIN_URL: postgres://msp:msp_ci_only@localhost:5432/postgres
+
+jobs:
+  quality:
+    name: Lint, typecheck, build, OpenAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run openapi:export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-${{ github.sha }}
+          path: openapi/openapi.json
+          retention-days: 7
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+
+  database:
+    name: ${{ matrix.suite.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: Integration tests, script: test:integration }
+          - { name: HTTP E2E tests, script: test:e2e }
+          - { name: Coverage gates, script: test:coverage }
+    services:
+      db:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: msp
+          POSTGRES_PASSWORD: msp_ci_only
+          POSTGRES_DB: msp_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U msp -d msp_ci"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Migration runner against an empty database
+        if: matrix.suite.script == 'test:integration'
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgres://msp:msp_ci_only@localhost:5432/msp_ci
+        run: |
+          npm run build
+          npm run migration:run
+          npm run migration:show
+      - run: npm run ${{ matrix.suite.script }}
