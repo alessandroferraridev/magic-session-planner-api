@@ -5,6 +5,17 @@ import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
 import { buildLoggerParams } from './common/logging/logger-options.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
+import { WorkflowModule } from '@workflow/nest';
+import {
+  DiagnosticsModule,
+  type DiagnosticsOptions,
+} from './diagnostics/diagnostics.module.js';
+
+export interface AppModuleOptions {
+  diagnostics?: DiagnosticsOptions;
+  /** Set false to omit WorkflowModule (tests drive steps in-process). */
+  workflowRuntime?: boolean;
+}
 
 @Global()
 @Module({})
@@ -26,13 +37,23 @@ class AppConfigModule {
  */
 @Module({})
 export class AppModule {
-  static register(config: AppConfig): DynamicModule {
+  static register(
+    config: AppConfig,
+    options: AppModuleOptions = {},
+  ): DynamicModule {
+    const probe = config.commands.probeEnabled;
     return {
       module: AppModule,
       imports: [
         AppConfigModule.register(config),
         LoggerModule.forRoot(buildLoggerParams(config)),
         HealthModule,
+        ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
+        // Workflow queue/step routes (.well-known/workflow/v1), only when a
+        // durable command is exposed. Tests run steps in-process instead.
+        ...(probe && options.workflowRuntime !== false
+          ? [WorkflowModule.forRoot()]
+          : []),
       ],
       providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
     };

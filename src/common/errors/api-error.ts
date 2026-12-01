@@ -16,6 +16,12 @@ export const ErrorCode = {
   RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  INVALID_IDEMPOTENCY_KEY: 'INVALID_IDEMPOTENCY_KEY',
+  IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  IDEMPOTENCY_KEY_EXPIRED: 'IDEMPOTENCY_KEY_EXPIRED',
+  OPERATION_EXPIRED: 'OPERATION_EXPIRED',
+  OPERATION_NOT_FOUND: 'OPERATION_NOT_FOUND',
+  PROBE_REJECTED: 'PROBE_REJECTED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -82,6 +88,13 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   RATE_LIMITED: 'Too many requests',
   INTERNAL_ERROR: 'An unexpected error occurred',
   SERVICE_UNAVAILABLE: 'Service temporarily unavailable',
+  INVALID_IDEMPOTENCY_KEY: 'Idempotency-Key must be a current UUIDv7',
+  IDEMPOTENCY_CONFLICT: 'This idempotency key was used for a different request',
+  IDEMPOTENCY_KEY_EXPIRED:
+    'This idempotency key is too old; start a new request',
+  OPERATION_EXPIRED: 'The operation expired before it could run',
+  OPERATION_NOT_FOUND: 'Operation not found',
+  PROBE_REJECTED: 'The probe command was rejected',
 };
 
 export function codeForStatus(status: number): ErrorCode {

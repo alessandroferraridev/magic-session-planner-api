@@ -5,7 +5,7 @@ import { Logger } from 'nestjs-pino';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { defaultMessage, ErrorCode } from './common/errors/api-error.js';
-import { AppModule } from './app.module.js';
+import { AppModule, type AppModuleOptions } from './app.module.js';
 import { requestIdMiddleware } from './common/logging/logger-options.js';
 import { createValidationPipe } from './common/validation/validation.js';
 import type { AppConfig } from './config/app-config.js';
@@ -15,11 +15,22 @@ export const API_PREFIX = 'v1';
 /** Maximum public business DTO body (see admission limits). */
 export const JSON_BODY_LIMIT = '16kb';
 
+/**
+ * API version for the OpenAPI document. Bundled serverless functions do not
+ * ship package.json, so fall back to an explicit APP_VERSION or the deployed
+ * commit.
+ */
 export function apiVersion(): string {
-  const pkg = JSON.parse(
-    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-  ) as { version?: string };
-  return pkg.version ?? '0.0.0';
+  try {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { version?: string };
+    if (pkg.version) return pkg.version;
+  } catch {
+    // Not available in a bundled function.
+  }
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
+  return process.env.APP_VERSION ?? (sha ? `0.0.0+${sha}` : '0.0.0');
 }
 
 /** Applies cross-cutting HTTP configuration shared by main and tests. */
@@ -61,10 +72,10 @@ function registerNotFoundFallback(app: NestExpressApplication): void {
  */
 export async function createApp(
   config: AppConfig,
-  extra: Pick<ModuleMetadata, 'imports'> = {},
+  extra: Pick<ModuleMetadata, 'imports'> & AppModuleOptions = {},
   factory: Pick<typeof NestFactory, 'create'> = NestFactory,
 ): Promise<NestExpressApplication> {
-  const root = AppModule.register(config);
+  const root = AppModule.register(config, extra);
   root.imports = [...(root.imports ?? []), ...(extra.imports ?? [])];
   const app = await factory.create<NestExpressApplication>(root, {
     bufferLogs: true,

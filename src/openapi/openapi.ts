@@ -36,11 +36,16 @@ export function buildOpenApiDocument(
     )
     .build();
 
-  return SwaggerModule.createDocument(app, config, {
+  const document = SwaggerModule.createDocument(app, config, {
     extraModels: [ApiErrorDto],
     operationIdFactory: (controllerKey, methodKey) =>
       `${controllerKey.replace(/Controller$/, '')}_${methodKey}`,
   });
+  // Workflow queue/webhook routes are signed runtime internals, not API.
+  for (const path of Object.keys(document.paths)) {
+    if (path.includes('/.well-known/workflow/')) delete document.paths[path];
+  }
+  return document;
 }
 
 /**

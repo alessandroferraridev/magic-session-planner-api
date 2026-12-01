@@ -68,7 +68,8 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | Command | Purpose |
 | --- | --- |
 | `npm run lint` / `npm run format:check` / `npm run typecheck` | Static checks |
-| `npm run build` | Compile to `dist/` |
+| `npm run build` | Compile to `dist/` with SWC (Workflow plugin) |
+| `npm run vercel-build` | Build plus the Vercel Build Output API (app + Workflow functions) |
 | `npm run migration:run` / `migration:revert` / `migration:show` | Migration runner (`dist/database/migrate.js`), uses the validated config; `show` exits 2 when migrations are pending |
 | `npm run openapi:export` | Writes `openapi/openapi.json` with the same builder as `/docs-json` (no database needed) |
 | `npm run test:unit` | Unit specs beside the source (`src/**/*.spec.ts`) and test helpers; no database |
@@ -101,6 +102,34 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - On Vercel, `/docs` loads Swagger UI `swagger-ui-dist` (version pinned to the installed package, checked by a unit test) from jsDelivr because function bundles do not include its static files; locally it is self-hosted.
 - All plans are free tiers with no billing; see the [operations policy](../magic-session-planner-docs/operations.md) for quotas.
 
+## Durable command prototype (Workflow SDK)
+
+Roadmap step 1 asks to prove the [durable command contract](../magic-session-planner-docs/delivery-and-recovery.md) on the selected Vercel Workflow/Nest consumer before features use it. `POST /v1/diagnostics/command-probe` is that prototype; business commands reuse the same pieces from step 3.
+
+| Piece | Where |
+| --- | --- |
+| Receipts and the probe's business effect | migration `CreateCommandOperations` (`command_operations`, `probe_effects`) |
+| Idempotency: UUIDv7 key admission (24 h old / 5 min ahead), keyed HMAC digest, conflict on changed input | `src/commands/idempotency.ts` |
+| Prepare (no effect) → durable start with only the operation ID → conditional `prepared → queued` → wait at most 10 s → result or `202` | `src/diagnostics/command-probe.service.ts` |
+| Execution under the command row lock, stored terminal outcome returned on redelivery, effect + outcome + input erasure in one transaction, deadline arbitration | `src/commands/command-store.ts`, `src/commands/probe-execution.ts` |
+| Workflow and steps (`'use workflow'` / `'use step'`, 3 retries, deadline `sleep` then expiry) | `src/workflows/command-probe.workflow.ts` |
+| Explicit outcome read with a `NOWAIT` lock (busy → 503, past deadline → expired); no client polling | `GET /v1/diagnostics/command-probe/:operationId` |
+
+The probe body can simulate slow work (`delayMs`), crashes before the commit (`failAttempts`), a crash right after the commit (`failAfterCommit`) and a domain rejection (`outcome: "reject"`). There is no authentication yet (step 2), so the route only exists when `COMMAND_PROBE_ENABLED=true`, which configuration refuses in production; it requires `COMMAND_DIGEST_KEY`.
+
+Build and runtime: the Nest build uses SWC with the Workflow plugin (`prebuild` runs `workflow-nest init --force` to generate the git-ignored `.swcrc`; `@swc/core` is pinned to 1.15.x as the plugin requires). Steps run outside Nest DI and read only the database variables (`src/commands/step-database-config.ts`), so `class-validator` stays out of the queue-consumer bundle. On Vercel, `npm run vercel-build` emits the Build Output API (app function `__nest`, Workflow queue consumer and webhook functions, all in `fra1`).
+
+Run it locally with the real Workflow runtime (local world):
+
+```bash
+COMMAND_PROBE_ENABLED=true COMMAND_DIGEST_KEY=<32+ chars> npm run build && node dist/main.js
+curl -X POST localhost:3000/v1/diagnostics/command-probe   -H "Idempotency-Key: <UUIDv7>" -H 'Content-Type: application/json' -d '{"failAttempts":2}'
+```
+
+Evidence recorded on 1 December 2026 against Vercel Workflow (staging project, preview deployment) and Neon staging: success `200` in about 3 s; same-key replay returns the same operation; two crashed attempts before the commit were retried by the managed queue and succeeded; a crash after the commit kept exactly one effect; rejection returned `409 PROBE_REJECTED` with no effect; 15 s of work returned `202` at 10.5 s and was `succeeded` on the next explicit read; operations stranded by a broken deployment were `expired` on explicit read after their deadline, with no effect. Database check: 4 succeeded operations with exactly 4 effects, input erased on every terminal row. Jest covers the same paths with an in-process runner over the same step function (`test/support/inline-command-starter.ts`).
+
+Not yet covered by the prototype: encrypted command input, seven-day logical replay window and physical receipt purge, actor/user locking order, recipient events and push dispatch (steps 2 and 5).
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `dev`/`main`, on standard `ubuntu-latest` runners only, cancelling superseded runs:
@@ -115,6 +144,5 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 
 ## Not yet done for step 1
 
-- Workflow/Nest durable command prototype and crash-recovery validation.
 - Versioned format catalogue seed data and generated client metadata.
 - Required status checks in the GitHub rulesets (add the check names above once they have passed on `dev`).
