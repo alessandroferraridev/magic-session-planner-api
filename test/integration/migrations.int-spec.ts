@@ -71,12 +71,20 @@ describe('database migrations (real PostgreSQL/PostGIS)', () => {
     expect(await dataSource.runMigrations({ transaction: 'all' })).toEqual([]);
   });
 
-  it('reverts cleanly and can be re-applied', async () => {
-    await dataSource.undoLastMigration({ transaction: 'all' });
+  it('reverts every migration down to empty and re-applies them', async () => {
+    for (let i = 0; i < migrations.length; i += 1) {
+      await dataSource.undoLastMigration({ transaction: 'all' });
+    }
     expect(await hasPostgis(dataSource)).toBe(false);
+    const tables = (await dataSource.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> $1",
+      [MIGRATIONS_TABLE],
+    )) as unknown[];
+    expect(tables).toEqual([]);
     expect(await dataSource.showMigrations()).toBe(true);
 
     await dataSource.runMigrations({ transaction: 'all' });
     expect(await hasPostgis(dataSource)).toBe(true);
+    expect(await dataSource.showMigrations()).toBe(false);
   });
 });

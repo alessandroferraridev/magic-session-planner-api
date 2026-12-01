@@ -29,3 +29,9 @@ Thumbs.db
 
 .vercel
 .env*
+
+# Workflow SDK: generated SWC config (absolute paths) and local bundles/data
+/.swcrc
+.nestjs/
+.workflow-data/
+/.swc

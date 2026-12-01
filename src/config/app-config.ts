@@ -1,6 +1,8 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsOptional,
+  MinLength,
   IsIn,
   IsInt,
   IsString,
@@ -77,6 +79,17 @@ class EnvironmentVariables {
 
   @IsIn(LOG_LEVELS)
   LOG_LEVEL: LogLevel = 'info';
+
+  /** Durable-command prototype route; never allowed in production. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  COMMAND_PROBE_ENABLED = false;
+
+  /** HMAC key for idempotency request digests (kept outside PostgreSQL). */
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  COMMAND_DIGEST_KEY?: string;
 }
 
 export interface AppConfig {
@@ -91,6 +104,11 @@ export interface AppConfig {
   readonly logLevel: LogLevel;
   /** Swagger UI and OpenAPI JSON routes are never registered in production. */
   readonly apiDocsEnabled: boolean;
+  readonly commands: {
+    /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
+    readonly probeEnabled: boolean;
+    readonly digestKey: string | null;
+  };
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -136,6 +154,17 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   }
 
   const remote = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
+  if (env.COMMAND_PROBE_ENABLED === true) {
+    if (env.APP_ENV === 'production') {
+      problems.push('COMMAND_PROBE_ENABLED must be false in production');
+    }
+    if (!env.COMMAND_DIGEST_KEY) {
+      problems.push(
+        'COMMAND_DIGEST_KEY is required when COMMAND_PROBE_ENABLED is true',
+      );
+    }
+  }
+
   if (remote && env.DATABASE_SSL !== true) {
     problems.push('DATABASE_SSL must be true in staging and production');
   }
@@ -155,5 +184,9 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
     }),
     logLevel: env.LOG_LEVEL,
     apiDocsEnabled: env.APP_ENV !== 'production',
+    commands: Object.freeze({
+      probeEnabled: env.COMMAND_PROBE_ENABLED,
+      digestKey: env.COMMAND_DIGEST_KEY ?? null,
+    }),
   });
 }

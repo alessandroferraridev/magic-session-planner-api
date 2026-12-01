@@ -9,6 +9,7 @@
     "node": ">=24 <27"
   },
   "scripts": {
+    "prebuild": "workflow-nest init --force",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -27,7 +28,8 @@
     "test:unit": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects unit",
     "test:integration": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects integration --runInBand",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects e2e --runInBand",
-    "test:coverage": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage --runInBand"
+    "test:coverage": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage --runInBand",
+    "vercel-build": "npm run build && workflow-nest build --vercel --dirs src/workflows --entry _vercel/entry.ts --runtime nodejs24.x"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -35,6 +37,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/swagger": "^12.1.3",
     "@nestjs/typeorm": "^12.0.3",
+    "@workflow/nest": "^5.1.14",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "nestjs-pino": "^5.3.2",
@@ -43,7 +46,8 @@
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "typeorm": "^1.1.3"
+    "typeorm": "^1.1.3",
+    "workflow": "^5.8.1"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
@@ -51,6 +55,8 @@
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.17",
     "@nestjs/testing": "^12.6.3",
+    "@swc/cli": "^0.8.2",
+    "@swc/core": "~1.15.18",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.4",

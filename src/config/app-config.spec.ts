@@ -28,6 +28,7 @@ describe('loadConfig', () => {
       },
       logLevel: 'info',
       apiDocsEnabled: true,
+      commands: { probeEnabled: false, digestKey: null },
     });
     expect(Object.isFrozen(config)).toBe(true);
   });
@@ -91,6 +92,32 @@ describe('loadConfig', () => {
       loadConfig({ ...tls, APP_ENV: 'staging', NODE_ENV: 'production' })
         .apiDocsEnabled,
     ).toBe(true);
+  });
+
+  it('enables the command probe only outside production and with a digest key', () => {
+    const key = 'k'.repeat(32);
+    expect(
+      loadConfig({
+        ...base,
+        COMMAND_PROBE_ENABLED: 'true',
+        COMMAND_DIGEST_KEY: key,
+      }).commands,
+    ).toEqual({ probeEnabled: true, digestKey: key });
+    expect(problemsOf({ ...base, COMMAND_PROBE_ENABLED: 'true' })).toContain(
+      'COMMAND_DIGEST_KEY is required when COMMAND_PROBE_ENABLED is true',
+    );
+    expect(
+      problemsOf({
+        ...base,
+        APP_ENV: 'production',
+        DATABASE_SSL: 'true',
+        COMMAND_PROBE_ENABLED: 'true',
+        COMMAND_DIGEST_KEY: key,
+      }),
+    ).toContain('COMMAND_PROBE_ENABLED must be false in production');
+    expect(problemsOf({ ...base, COMMAND_DIGEST_KEY: 'short' })).toContain(
+      'COMMAND_DIGEST_KEY is invalid',
+    );
   });
 
   it('never echoes variable values in validation errors', () => {
