@@ -1,9 +1,13 @@
 name: Staging smoke
 
-# Runs after Vercel reports a successful deployment of the staging project
-# (repository_dispatch from the Vercel GitHub integration), or on demand.
-# Checks the public staging hostname only.
+# Runs on every push to dev (which Vercel deploys to staging) and on demand.
+# It first waits until the public staging hostname serves the pushed commit
+# (X-Api-Revision header), then checks it. This is CI waiting for a
+# deployment, not application polling. Vercel's repository_dispatch events
+# also trigger it when the integration emits them.
 on:
+  push:
+    branches: [dev]
   repository_dispatch:
     types: [vercel.deployment.success]
   workflow_dispatch:
@@ -15,13 +19,25 @@ jobs:
   smoke:
     name: Staging smoke check
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name != 'repository_dispatch' ||
       contains(toJSON(github.event.client_payload), 'msp-api-staging')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     env:
       BASE_URL: ${{ vars.STAGING_API_URL }}
     steps:
+      - name: Wait for the staging deployment of this commit
+        if: github.event_name == 'push'
+        run: |
+          expected="${GITHUB_SHA:0:12}"
+          for i in $(seq 1 60); do
+            served=$(curl -fsS -o /dev/null -D - "$BASE_URL/health/live" | tr -d '' | awk -F': ' 'tolower($1)=="x-api-revision"{print $2}') || true
+            echo "attempt $i: serving ${served:-unknown}, expecting $expected"
+            [ "$served" = "$expected" ] && exit 0
+            sleep 15
+          done
+          echo "::error::staging did not serve $expected within 15 minutes"
+          exit 1
       - name: Liveness
         run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$BASE_URL/health/live"
       - name: Readiness (database, PostGIS, migrations)
