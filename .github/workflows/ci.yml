@@ -39,6 +39,26 @@ jobs:
           path: openapi/openapi.json
           retention-days: 7
 
+  catalogue:
+    name: Format catalogue coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:catalogue
+      - run: npm run build
+      - run: npm run catalogue:export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: format-catalogue-${{ github.sha }}
+          path: catalogue/format-catalogue.json
+          retention-days: 7
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
