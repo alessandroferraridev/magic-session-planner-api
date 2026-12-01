@@ -1,0 +1,21 @@
+# Local development database. Test suites create isolated databases on this
+# same server and drop them afterwards; the dev database is never reset.
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: msp
+      POSTGRES_PASSWORD: msp_local_only
+      POSTGRES_DB: msp_dev
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U msp -d msp_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

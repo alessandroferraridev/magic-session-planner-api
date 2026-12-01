@@ -1,0 +1,105 @@
+import { describe, expect, it } from '@jest/globals';
+import { ConfigValidationError, loadConfig } from './app-config.js';
+
+const SECRET_URL = 'postgres://msp:super-secret-pw@db.internal:5432/msp_dev';
+const base = { APP_ENV: 'local', DATABASE_URL: SECRET_URL };
+
+function problemsOf(env: NodeJS.ProcessEnv): string[] {
+  try {
+    loadConfig(env);
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConfigValidationError);
+    return (error as ConfigValidationError).problems;
+  }
+  throw new Error('expected configuration to be rejected');
+}
+
+describe('loadConfig', () => {
+  it('applies documented defaults for optional variables', () => {
+    const config = loadConfig(base);
+    expect(config).toEqual({
+      appEnv: 'local',
+      port: 3000,
+      database: {
+        url: SECRET_URL,
+        poolMax: 5,
+        ssl: false,
+        connectTimeoutMs: 3000,
+      },
+      logLevel: 'info',
+      apiDocsEnabled: true,
+    });
+    expect(Object.isFrozen(config)).toBe(true);
+  });
+
+  it('parses numeric and boolean strings', () => {
+    const config = loadConfig({
+      ...base,
+      PORT: '8080',
+      DATABASE_POOL_MAX: '2',
+      DATABASE_SSL: 'TRUE',
+      LOG_LEVEL: 'warn',
+    });
+    expect(config.port).toBe(8080);
+    expect(config.database.poolMax).toBe(2);
+    expect(config.database.ssl).toBe(true);
+    expect(config.logLevel).toBe('warn');
+  });
+
+  it('requires an explicit deployment environment and database URL', () => {
+    expect(problemsOf({})).toEqual(
+      expect.arrayContaining(['APP_ENV is invalid', 'DATABASE_URL is invalid']),
+    );
+  });
+
+  it.each([
+    ['APP_ENV', 'prod'],
+    ['PORT', '0'],
+    ['PORT', 'abc'],
+    ['DATABASE_POOL_MAX', '50'],
+    ['DATABASE_SSL', 'yes'],
+    ['LOG_LEVEL', 'verbose'],
+  ])('rejects invalid %s=%s', (name, value) => {
+    expect(problemsOf({ ...base, [name]: value })).toContain(
+      `${name} is invalid`,
+    );
+  });
+
+  it('rejects non-PostgreSQL database URLs', () => {
+    expect(problemsOf({ ...base, DATABASE_URL: 'mysql://u:p@h/db' })).toContain(
+      'DATABASE_URL must be a postgres:// URL with a database name',
+    );
+    expect(problemsOf({ ...base, DATABASE_URL: 'not a url' })).toHaveLength(1);
+  });
+
+  it.each(['staging', 'production'])('requires TLS in %s', (appEnv) => {
+    expect(problemsOf({ ...base, APP_ENV: appEnv })).toContain(
+      'DATABASE_SSL must be true in staging and production',
+    );
+    expect(() =>
+      loadConfig({ ...base, APP_ENV: appEnv, DATABASE_SSL: 'true' }),
+    ).not.toThrow();
+  });
+
+  it('disables API docs only for the production deployment environment', () => {
+    const tls = { ...base, DATABASE_SSL: 'true' };
+    expect(loadConfig({ ...tls, APP_ENV: 'production' }).apiDocsEnabled).toBe(
+      false,
+    );
+    // Staging can run with NODE_ENV=production and must keep docs available.
+    expect(
+      loadConfig({ ...tls, APP_ENV: 'staging', NODE_ENV: 'production' })
+        .apiDocsEnabled,
+    ).toBe(true);
+  });
+
+  it('never echoes variable values in validation errors', () => {
+    try {
+      loadConfig({ ...base, APP_ENV: 'production' });
+      throw new Error('expected rejection');
+    } catch (error) {
+      expect((error as Error).message).not.toContain('super-secret-pw');
+      expect((error as Error).message).not.toContain('db.internal');
+    }
+  });
+});

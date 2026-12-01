@@ -20,3 +20,6 @@ pgdata/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Generated OpenAPI export (published by CI as an artifact)
+openapi/
