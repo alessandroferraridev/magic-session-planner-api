@@ -36,6 +36,7 @@ export const ErrorCode = {
   GEOCODING_UNAVAILABLE: 'GEOCODING_UNAVAILABLE',
   CITY_UNRESOLVED: 'CITY_UNRESOLVED',
   VENUE_LIMIT_REACHED: 'VENUE_LIMIT_REACHED',
+  SUGGESTION_LIMIT_REACHED: 'SUGGESTION_LIMIT_REACHED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -124,6 +125,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   GEOCODING_UNAVAILABLE: 'Address lookup is temporarily unavailable',
   CITY_UNRESOLVED: 'No city could be found for this location',
   VENUE_LIMIT_REACHED: 'You have reached the maximum number of saved venues',
+  SUGGESTION_LIMIT_REACHED:
+    'You already have the maximum number of open suggestions',
 };
 
 export function codeForStatus(status: number): ErrorCode {

@@ -154,6 +154,18 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - `src/places/geocoder.ts`: Geoapify adapter (`/v1/geocode/search`, `/v1/geocode/reverse?type=city`); without a key every lookup is explicitly unavailable. Tests inject `test/support/controlled-geocoder.ts`; the device E2E server uses `test/e2e-server/e2e-geocoder.mjs` (Milan, Tokyo fixtures).
 - Text fields: NFC, trimmed, code-point lengths, no control/format characters (`src/common/validation/text-rules.ts`).
 
+## Formats: catalogue API, selection validation and suggestions (roadmap step 3)
+
+| Route | Notes |
+| --- | --- |
+| `GET /v1/formats` | Whole catalogue (definitions, profiles, aliases, official hub) with `ETag` per revision (`304` on `If-None-Match` when unfiltered). Optional `q` (name/alias, 2-100; returns the alias `resolution`: exact or an explicit choice), `family`, `medium`, `lifecycle`, `limit` ≤ 100 |
+| `GET /v1/formats/:code/revisions/:revision` | Immutable metadata of a published revision; unknown → `404` |
+| `POST /v1/format-suggestions` | Private suggestion (name 2-80, plain-text authority ≤ 200, rationale ≤ 1,000) for operator review; 2/24 h per user, 10/24 h per IP, ≤ 5 open (`409 SUGGESTION_LIMIT_REACHED`), expires after 90 days |
+
+- `src/formats/selection/format-selection.ts` validates a session `formatSelection` against the catalogue: current revision (`kind: revision` → `409 FORMAT_PROFILE_CHANGED` when sessions use it) and schema (`422 UNSUPPORTED_FORMAT_SCHEMA`), profile/medium/intent, pinned base and up to four modifier recipes, the game plan against layouts and human capacity (1-16; one only for solo-capable layouts), and one typed, bounded block per required host field (pool reference, proxies, commander/bracket, points, limited materials, cube, shared pool, roles, planar/scheme/vanguard decks, digital client, devices, rules authority, custom label, historical cutoff, layout notes). Unknown or foreign blocks are rejected; nothing is guessed except the pool reference, which defaults to `current`. It returns the sanitized snapshot, a slot plan (groups, teams, roles) and summary codes. Max 8 KiB.
+- Public text (custom labels, notes, suggestions; later titles/descriptions) passes `src/common/validation/public-text-filter.ts`, versioned: no contact details (email/phone), service impersonation or explicit threats → `422 CONTENT_NOT_ALLOWED`.
+- Tests: every catalogue profile accepts a generated minimal setup and rejects a missing one; the formats.md examples validate verbatim.
+
 ## Durable command prototype (Workflow SDK)
 
 Roadmap step 1 asks to prove the [durable command contract](../magic-session-planner-docs/delivery-and-recovery.md) on the selected Vercel Workflow/Nest consumer before features use it. `POST /v1/diagnostics/command-probe` is that prototype; business commands reuse the same pieces from step 3.
