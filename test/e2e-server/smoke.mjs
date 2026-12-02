@@ -37,6 +37,33 @@ const me = await fetch(`${base}/v1/me`, {
   headers: { Authorization: `Bearer ${tokens.accessToken}` },
 });
 if (me.status !== 200) throw new Error(`/v1/me → ${me.status}`);
+const meBody = await me.json();
+// Onboard, then save a venue through the fixture geocoder.
+const patch = await fetch(`${base}/v1/me`, {
+  method: 'PATCH',
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${tokens.accessToken}`,
+  },
+  body: JSON.stringify({
+    displayName: 'Smoke',
+    adultDeclaration: true,
+    acceptPolicyVersion: meBody.currentPolicyVersion,
+  }),
+});
+if (patch.status !== 200) throw new Error(`PATCH /v1/me → ${patch.status}`);
+const venue = await post(
+  '/v1/venues',
+  {
+    name: 'Smoke venue',
+    category: 'public_space',
+    address: 'Via Roma 1, 20121 Milan, Italy',
+    latitude: 45.4701,
+    longitude: 9.1872,
+  },
+  tokens.accessToken,
+);
+if (venue.city?.name !== 'Milan') throw new Error('venue city not resolved');
 // A token for another nonce must be rejected by the real verifier.
 const again = await post('/v1/auth/google/start', {
   installationId,
