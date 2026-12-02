@@ -42,6 +42,8 @@ export function configureApp(
   app.use(requestIdMiddleware);
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   app.disable('x-powered-by');
+  // Vercel terminates TLS and appends the client address to X-Forwarded-For.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
   app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();

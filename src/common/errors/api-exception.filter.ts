@@ -85,7 +85,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
       body.code === ErrorCode.RATE_LIMITED &&
       !response.getHeader('Retry-After')
     ) {
-      response.setHeader('Retry-After', '60');
+      const retryAfter = (exception as { retryAfterSeconds?: unknown })
+        .retryAfterSeconds;
+      response.setHeader(
+        'Retry-After',
+        String(typeof retryAfter === 'number' ? retryAfter : 60),
+      );
     }
     response.status(status).json(body);
   }

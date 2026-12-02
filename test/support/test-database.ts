@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { loadConfig, type AppConfig } from '../../src/config/app-config.js';
 
@@ -80,3 +80,22 @@ export function testConfig(
     ...overrides,
   });
 }
+
+const { privateKey: REMOTE_TEST_PEM } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+});
+
+/**
+ * Test-only values for the secrets that staging/production configuration
+ * requires, so E2E suites can boot those deployment environments.
+ */
+export const REMOTE_ENV_SECRETS: NodeJS.ProcessEnv = {
+  DATABASE_SSL: 'true',
+  AUTH_JWT_PRIVATE_KEYS: JSON.stringify([
+    { kid: 'e2e', privateKeyPem: REMOTE_TEST_PEM },
+  ]),
+  AUTH_HASH_KEY: 'e2e-hash-key-'.padEnd(40, 'x'),
+  GOOGLE_WEB_CLIENT_ID: 'e2e-web-client.apps.googleusercontent.com',
+};

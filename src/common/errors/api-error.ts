@@ -23,6 +23,12 @@ export const ErrorCode = {
   OPERATION_NOT_FOUND: 'OPERATION_NOT_FOUND',
   PROBE_REJECTED: 'PROBE_REJECTED',
   AUTH_PROVIDER_DISABLED: 'AUTH_PROVIDER_DISABLED',
+  AUTH_TRANSACTION_INVALID: 'AUTH_TRANSACTION_INVALID',
+  PROVIDER_CREDENTIAL_INVALID: 'PROVIDER_CREDENTIAL_INVALID',
+  REFRESH_TOKEN_INVALID: 'REFRESH_TOKEN_INVALID',
+  ACCOUNT_UNAVAILABLE: 'ACCOUNT_UNAVAILABLE',
+  ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
+  POLICY_VERSION_OUTDATED: 'POLICY_VERSION_OUTDATED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -97,6 +103,13 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   OPERATION_NOT_FOUND: 'Operation not found',
   PROBE_REJECTED: 'The probe command was rejected',
   AUTH_PROVIDER_DISABLED: 'This sign-in method is not available',
+  AUTH_TRANSACTION_INVALID:
+    'The sign-in attempt expired or was already used; start again',
+  PROVIDER_CREDENTIAL_INVALID: 'The sign-in credential could not be verified',
+  REFRESH_TOKEN_INVALID: 'The session is no longer valid; sign in again',
+  ACCOUNT_UNAVAILABLE: 'This account is not available',
+  ONBOARDING_REQUIRED: 'Complete your profile to continue',
+  POLICY_VERSION_OUTDATED: 'Please review the current terms before continuing',
 };
 
 export function codeForStatus(status: number): ErrorCode {

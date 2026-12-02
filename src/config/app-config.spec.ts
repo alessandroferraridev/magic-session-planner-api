@@ -1,8 +1,26 @@
 import { describe, expect, it } from '@jest/globals';
-import { ConfigValidationError, loadConfig } from './app-config.js';
+import { generateKeyPairSync } from 'node:crypto';
+import {
+  ConfigValidationError,
+  loadConfig,
+  parseJwtKeys,
+} from './app-config.js';
 
 const SECRET_URL = 'postgres://msp:super-secret-pw@db.internal:5432/msp_dev';
 const base = { APP_ENV: 'local', DATABASE_URL: SECRET_URL };
+const { privateKey: TEST_PEM } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+});
+/** Secrets required outside local/test. */
+const remoteAuth = {
+  AUTH_JWT_PRIVATE_KEYS: JSON.stringify([
+    { kid: 'k1', privateKeyPem: TEST_PEM },
+  ]),
+  AUTH_HASH_KEY: 'h'.repeat(32),
+  GOOGLE_WEB_CLIENT_ID: 'web-client.apps.googleusercontent.com',
+};
 
 function problemsOf(env: NodeJS.ProcessEnv): string[] {
   try {
@@ -29,6 +47,13 @@ describe('loadConfig', () => {
       logLevel: 'info',
       apiDocsEnabled: true,
       authProviders: ['google'],
+      auth: {
+        jwtPrivateKeys: null,
+        jwtIssuer: 'magic-session-planner-api',
+        jwtAudience: 'magic-session-planner-app',
+        hashKey: null,
+        googleWebClientId: null,
+      },
       commands: { probeEnabled: false, digestKey: null },
     });
     expect(Object.isFrozen(config)).toBe(true);
@@ -79,12 +104,17 @@ describe('loadConfig', () => {
       'DATABASE_SSL must be true in staging and production',
     );
     expect(() =>
-      loadConfig({ ...base, APP_ENV: appEnv, DATABASE_SSL: 'true' }),
+      loadConfig({
+        ...base,
+        ...remoteAuth,
+        APP_ENV: appEnv,
+        DATABASE_SSL: 'true',
+      }),
     ).not.toThrow();
   });
 
   it('disables API docs only for the production deployment environment', () => {
-    const tls = { ...base, DATABASE_SSL: 'true' };
+    const tls = { ...base, ...remoteAuth, DATABASE_SSL: 'true' };
     expect(loadConfig({ ...tls, APP_ENV: 'production' }).apiDocsEnabled).toBe(
       false,
     );
@@ -139,6 +169,50 @@ describe('loadConfig', () => {
       );
     },
   );
+
+  it('requires signing keys, hash key and Google client in staging and production', () => {
+    const problems = problemsOf({
+      ...base,
+      APP_ENV: 'staging',
+      DATABASE_SSL: 'true',
+    });
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        'AUTH_JWT_PRIVATE_KEYS is required in staging and production',
+        'AUTH_HASH_KEY is required in staging and production',
+        'GOOGLE_WEB_CLIENT_ID is required when Google sign-in is enabled',
+      ]),
+    );
+    const config = loadConfig({
+      ...base,
+      ...remoteAuth,
+      APP_ENV: 'staging',
+      DATABASE_SSL: 'true',
+    });
+    expect(config.auth.jwtPrivateKeys?.[0]?.kid).toBe('k1');
+    expect(config.auth.googleWebClientId).toBe(
+      'web-client.apps.googleusercontent.com',
+    );
+  });
+
+  it.each([
+    'not json',
+    '[]',
+    '{}',
+    JSON.stringify([
+      { kid: 'bad kid!', privateKeyPem: '-----BEGIN PRIVATE KEY-----' },
+    ]),
+    JSON.stringify([{ kid: 'a', privateKeyPem: 'x' }]),
+    JSON.stringify([
+      { kid: 'a', privateKeyPem: '-----BEGIN PRIVATE KEY-----' },
+      { kid: 'a', privateKeyPem: '-----BEGIN PRIVATE KEY-----' },
+    ]),
+  ])('rejects malformed AUTH_JWT_PRIVATE_KEYS %#', (value) => {
+    expect(parseJwtKeys(value)).toBe('invalid');
+    expect(problemsOf({ ...base, AUTH_JWT_PRIVATE_KEYS: value })).toContain(
+      'AUTH_JWT_PRIVATE_KEYS must be a JSON array of {kid, privateKeyPem}',
+    );
+  });
 
   it('never echoes variable values in validation errors', () => {
     try {

@@ -18,7 +18,7 @@ Start with the [shared development plan](../magic-session-planner-docs/README.md
 | Tests | Jest (native ESM) unit, integration and Supertest HTTP E2E suites against real PostGIS, coverage gates 80/75 |
 | CI | GitHub Actions on standard `ubuntu-latest` runners |
 
-`GET /v1/auth/providers` (public, cacheable 5 minutes) lists the enabled sign-in providers and their per-platform flow (Google native on both platforms; Apple native on iOS, browser on Android). `AuthProvidersService.requireEnabled()` refuses disabled providers with `403 AUTH_PROVIDER_DISABLED`; step 2 sign-in routes use it. Sign-in, sessions and the other feature modules arrive in later roadmap steps.
+`GET /v1/auth/providers` (public, cacheable 5 minutes) lists the enabled sign-in providers and their per-platform flow (Google native on both platforms; Apple native on iOS, browser on Android). `AuthProvidersService.requireEnabled()` refuses disabled providers with `403 AUTH_PROVIDER_DISABLED`; step 2 sign-in routes use it. Session hosting and the other feature modules arrive in later roadmap steps.
 
 ## Prerequisites
 
@@ -61,6 +61,10 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | `DATABASE_SSL` | no | `false` | must be `true` in staging and production |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `3000` | bounds readiness latency when the database is down |
 | `LOG_LEVEL` | no | `info` | pino level or `silent` |
+| `AUTH_JWT_PRIVATE_KEYS` | staging/production | ephemeral locally | JSON array `[{kid, privateKeyPem}]` of RS256 keys; the first signs, all verify (keep the previous key 24 h when rotating) |
+| `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` | no | `magic-session-planner-api` / `magic-session-planner-app` | Access token `iss` / `aud` |
+| `AUTH_HASH_KEY` | staging/production | ephemeral locally | HMAC key (32+ chars) for installation and IP throttle buckets |
+| `GOOGLE_WEB_CLIENT_ID` | staging/production when Google is enabled | | Google OAuth Web client ID = expected ID token audience |
 | `AUTH_PROVIDERS` | no | `google` | Enabled sign-in providers (`google`, `apple`), comma-separated, in display order. Apple is prepared in code but disabled until the Apple Developer Program is funded |
 | `TEST_DATABASE_ADMIN_URL` | tests only | `postgres://msp:msp_local_only@localhost:5432/postgres` | loopback hosts only |
 
@@ -102,6 +106,27 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - **Staging smoke** runs on every push to `dev` (and on demand): it waits until `vars.STAGING_API_URL` serves the pushed commit (`X-Api-Revision` header on health routes), then checks liveness, readiness (`database: up`, `schema: current`), Swagger/OpenAPI exposure and the error envelope. A push with a new migration fails readiness until **Migrate database** has run, by design.
 - On Vercel, `/docs` loads Swagger UI `swagger-ui-dist` (version pinned to the installed package, checked by a unit test) from jsDelivr because function bundles do not include its static files; locally it is self-hosted.
 - All plans are free tiers with no billing; see the [operations policy](../magic-session-planner-docs/operations.md) for quotas.
+
+## Authentication (roadmap step 2)
+
+| Route (under `/v1`) | Access | Purpose |
+| --- | --- | --- |
+| `POST /auth/{provider}/start` | public, throttled | Single-use 10-minute transaction bound to the installation and an S256 code challenge; returns the nonce for the provider SDK |
+| `POST /auth/{provider}/exchange` | public, throttled | Consumes the transaction, verifies the provider ID token (RS256 signature from the provider JWKS, issuer, audience, expiry, nonce), creates or resolves the account, issues tokens |
+| `POST /auth/refresh` | refresh token | Single-use rotation; reusing a consumed token revokes the whole session |
+| `POST /auth/logout`, `POST /auth/logout-all` | bearer | Immediate revocation |
+| `GET /me`, `PATCH /me` | bearer, incomplete accounts allowed | Profile/locale and onboarding: display name, 18+ declaration (cannot be withdrawn), current policy version |
+| `GET /me/auth-sessions`, `DELETE /me/auth-sessions/{id}` | bearer, incomplete accounts allowed | Own devices; revoke one |
+| `GET /me/identities` | bearer, incomplete accounts allowed | Linked providers, without credentials |
+
+- Access tokens: RS256 JWT, 15 minutes, `kid`, fixed issuer/audience; refresh tokens: 256-bit opaque secrets stored as SHA-256 hashes, 30-day inactivity and 90-day absolute session limits.
+- Every protected request also checks the session and account in PostgreSQL (`@Authenticated()` guard), so logout, revocation and suspension apply immediately. Product routes additionally require completed onboarding (`403 ONBOARDING_REQUIRED`); `@AllowIncompleteOnboarding()` marks the exceptions.
+- No provider email, name or avatar is stored; only issuer/subject. Nonces, challenges and installation IDs are stored as hashes.
+- Throttling (PostgreSQL, shared across instances): start/exchange 10 per 10 minutes per installation and per IP bucket; refresh 60 per minute per session; `429` with `Retry-After`.
+- Display names: 2-40 code points after trimming, no control/format characters, versioned impersonation filter (`src/auth/profile-rules.ts`); `422 CONTENT_NOT_ALLOWED`. Policy version `CURRENT_POLICY_VERSION` must be acknowledged.
+- Provider verification uses `jose` with each provider's published JWKS. Tests inject a controlled issuer through DI (`test/support/controlled-issuer.ts`); no configuration disables verification.
+- Coverage: authentication logic files have a 90% branch gate in `jest.config.js`.
+- Not yet: identity linking/unlinking and the Apple flows (disabled provider), account deletion (later step).
 
 ## Durable command prototype (Workflow SDK)
 

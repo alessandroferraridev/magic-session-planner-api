@@ -5,7 +5,7 @@ import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
 import { buildLoggerParams } from './common/logging/logger-options.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
-import { AuthModule } from './auth/auth.module.js';
+import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 import { WorkflowModule } from '@workflow/nest';
 import {
   DiagnosticsModule,
@@ -13,6 +13,7 @@ import {
 } from './diagnostics/diagnostics.module.js';
 
 export interface AppModuleOptions {
+  auth?: AuthModuleOptions;
   diagnostics?: DiagnosticsOptions;
   /** Set false to omit WorkflowModule (tests drive steps in-process). */
   workflowRuntime?: boolean;
@@ -49,7 +50,7 @@ export class AppModule {
         AppConfigModule.register(config),
         LoggerModule.forRoot(buildLoggerParams(config)),
         HealthModule,
-        AuthModule,
+        AuthModule.register(options.auth),
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
         // Workflow queue/step routes (.well-known/workflow/v1), only when a
         // durable command is exposed. Tests run steps in-process instead.

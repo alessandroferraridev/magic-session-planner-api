@@ -102,6 +102,28 @@ class EnvironmentVariables {
    */
   @IsString()
   AUTH_PROVIDERS = 'google';
+
+  /** JSON array of {"kid","privateKeyPem"} RS256 keys; the first one signs. */
+  @IsOptional()
+  @IsString()
+  AUTH_JWT_PRIVATE_KEYS?: string;
+
+  @IsString()
+  AUTH_JWT_ISSUER = 'magic-session-planner-api';
+
+  @IsString()
+  AUTH_JWT_AUDIENCE = 'magic-session-planner-app';
+
+  /** HMAC key for installation/IP throttle buckets (kept outside PostgreSQL). */
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  AUTH_HASH_KEY?: string;
+
+  /** Google OAuth Web (server) client ID: the expected ID token audience. */
+  @IsOptional()
+  @IsString()
+  GOOGLE_WEB_CLIENT_ID?: string;
 }
 
 export interface AppConfig {
@@ -118,6 +140,15 @@ export interface AppConfig {
   readonly apiDocsEnabled: boolean;
   /** Enabled sign-in providers, in display order. Never empty. */
   readonly authProviders: readonly IdentityProviderId[];
+  readonly auth: {
+    /** Null outside staging/production: an ephemeral key is generated. */
+    readonly jwtPrivateKeys: readonly JwtKeyConfig[] | null;
+    readonly jwtIssuer: string;
+    readonly jwtAudience: string;
+    /** Null outside staging/production: an ephemeral key is generated. */
+    readonly hashKey: string | null;
+    readonly googleWebClientId: string | null;
+  };
   readonly commands: {
     /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
     readonly probeEnabled: boolean;
@@ -126,6 +157,40 @@ export interface AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+export interface JwtKeyConfig {
+  readonly kid: string;
+  readonly privateKeyPem: string;
+}
+
+/** Parses AUTH_JWT_PRIVATE_KEYS; null when unset, 'invalid' when malformed. */
+export function parseJwtKeys(
+  value: string | undefined,
+): JwtKeyConfig[] | null | 'invalid' {
+  if (!value?.trim()) return null;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return 'invalid';
+    const keys = parsed.map(
+      (k: { kid?: unknown; privateKeyPem?: unknown }) => ({
+        kid: k?.kid,
+        privateKeyPem: k?.privateKeyPem,
+      }),
+    );
+    const valid = keys.every(
+      (k) =>
+        typeof k.kid === 'string' &&
+        /^[A-Za-z0-9._-]{1,64}$/.test(k.kid) &&
+        typeof k.privateKeyPem === 'string' &&
+        k.privateKeyPem.includes('PRIVATE KEY'),
+    );
+    if (!valid || new Set(keys.map((k) => k.kid)).size !== keys.length)
+      return 'invalid';
+    return keys.map((k) => Object.freeze(k as JwtKeyConfig));
+  } catch {
+    return 'invalid';
+  }
+}
 
 /** Parses AUTH_PROVIDERS; null when empty, unknown or duplicated. */
 export function parseAuthProviders(
@@ -181,6 +246,25 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
 
   const remote = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
   const authProviders = parseAuthProviders(env.AUTH_PROVIDERS);
+  const jwtKeys = parseJwtKeys(env.AUTH_JWT_PRIVATE_KEYS);
+  if (jwtKeys === 'invalid') {
+    problems.push(
+      'AUTH_JWT_PRIVATE_KEYS must be a JSON array of {kid, privateKeyPem}',
+    );
+  }
+  if (remote) {
+    if (jwtKeys === null)
+      problems.push(
+        'AUTH_JWT_PRIVATE_KEYS is required in staging and production',
+      );
+    if (!env.AUTH_HASH_KEY)
+      problems.push('AUTH_HASH_KEY is required in staging and production');
+    if (authProviders?.includes('google') && !env.GOOGLE_WEB_CLIENT_ID) {
+      problems.push(
+        'GOOGLE_WEB_CLIENT_ID is required when Google sign-in is enabled',
+      );
+    }
+  }
   if (!authProviders) {
     problems.push(
       `AUTH_PROVIDERS must be a non-empty comma-separated subset of: ${IDENTITY_PROVIDER_IDS.join(', ')}`,
@@ -218,6 +302,13 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
     logLevel: env.LOG_LEVEL,
     apiDocsEnabled: env.APP_ENV !== 'production',
     authProviders: Object.freeze([...(authProviders ?? [])]),
+    auth: Object.freeze({
+      jwtPrivateKeys: jwtKeys === 'invalid' ? null : jwtKeys,
+      jwtIssuer: env.AUTH_JWT_ISSUER,
+      jwtAudience: env.AUTH_JWT_AUDIENCE,
+      hashKey: env.AUTH_HASH_KEY ?? null,
+      googleWebClientId: env.GOOGLE_WEB_CLIENT_ID?.trim() || null,
+    }),
     commands: Object.freeze({
       probeEnabled: env.COMMAND_PROBE_ENABLED,
       digestKey: env.COMMAND_DIGEST_KEY ?? null,

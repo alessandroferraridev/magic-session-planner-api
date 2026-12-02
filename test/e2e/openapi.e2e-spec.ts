@@ -3,7 +3,7 @@ import SwaggerParser from '@apidevtools/swagger-parser';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { startTestApp } from '../support/test-app.js';
-import { testConfig } from '../support/test-database.js';
+import { REMOTE_ENV_SECRETS, testConfig } from '../support/test-database.js';
 
 const UNREACHABLE_DB = 'postgres://nobody:nothing@127.0.0.1:1/missing';
 
@@ -15,7 +15,7 @@ type OpenApiDoc = {
 describe.each([
   ['test', {}],
   // Staging may run with NODE_ENV=production; exposure follows APP_ENV only.
-  ['staging', { DATABASE_SSL: 'true', NODE_ENV: 'production' }],
+  ['staging', { ...REMOTE_ENV_SECRETS, NODE_ENV: 'production' }],
 ])('OpenAPI exposure in %s', (appEnv, extra) => {
   let app: NestExpressApplication;
 
@@ -65,7 +65,7 @@ describe('OpenAPI on a deployed function (VERCEL set)', () => {
   beforeAll(async () => {
     process.env.VERCEL = '1';
     app = await startTestApp(
-      testConfig(UNREACHABLE_DB, { APP_ENV: 'staging', DATABASE_SSL: 'true' }),
+      testConfig(UNREACHABLE_DB, { APP_ENV: 'staging', ...REMOTE_ENV_SECRETS }),
     );
   });
 
@@ -98,7 +98,7 @@ describe('OpenAPI exposure in production', () => {
     app = await startTestApp(
       testConfig(UNREACHABLE_DB, {
         APP_ENV: 'production',
-        DATABASE_SSL: 'true',
+        ...REMOTE_ENV_SECRETS,
       }),
     );
   });
