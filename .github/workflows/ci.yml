@@ -113,4 +113,14 @@ jobs:
           npm run build
           npm run migration:run
           npm run migration:show
+      - name: Device E2E server (controlled issuer) smoke
+        if: matrix.suite.script == 'test:integration'
+        env:
+          APP_ENV: test
+          LOG_LEVEL: warn
+          DATABASE_URL: postgres://msp:msp_ci_only@localhost:5432/msp_ci
+        run: |
+          nohup npm run e2e:server > "$RUNNER_TEMP/e2e-server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/health/ready >/dev/null && break; sleep 1; done
+          npm run e2e:server:smoke || { cat "$RUNNER_TEMP/e2e-server.log"; exit 1; }
       - run: npm run ${{ matrix.suite.script }}
