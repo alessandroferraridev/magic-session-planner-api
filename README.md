@@ -166,6 +166,23 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Public text (custom labels, notes, suggestions; later titles/descriptions) passes `src/common/validation/public-text-filter.ts`, versioned: no contact details (email/phone), service impersonation or explicit threats → `422 CONTENT_NOT_ALLOWED`.
 - Tests: every catalogue profile accepts a generated minimal setup and rejects a missing one; the formats.md examples validate verbatim.
 
+## Sessions: drafts, publication and the host seat (roadmap step 3)
+
+| Route | Notes |
+| --- | --- |
+| `POST /v1/sessions` | Draft at one of your venues; `Idempotency-Key` (UUIDv7) required: the same key and body return the same session, another body `409 IDEMPOTENCY_CONFLICT`. `hostParticipates` (default `true`) approves the host's seat in the same transaction |
+| `GET /v1/sessions/:id` | City-level detail with `viewerRole`, seats (`availableSeats = capacity − confirmedPlayers`), format snapshot/summary and groups with readiness. Drafts only for the host; ended/cancelled history only for the host and own participants (`404` otherwise). Never the address; the venue name only for the host |
+| `PATCH /v1/sessions/:id` | Host only (`403` for others); `expectedVersion` required (`409 CONFLICT` when stale). Any business field: venue (new location snapshot), schedule, capacity, format and `hostParticipates`. Opting in on a full table → `409 TABLE_FULL`; capacity below confirmed → `409` with `capacity: belowConfirmed`; players are never evicted |
+| `POST /v1/sessions/:id/publish` | `expectedVersion`; revalidates schedule and format; at most 5 published games |
+| `POST /v1/sessions/:id/cancel` | Safety action on the latest state, idempotent; ends location access immediately |
+| `GET /v1/sessions/:id/location` | Exact address/point for the host or approved players while the game has not ended (`403` otherwise) |
+| `GET /v1/me/sessions?role=hosted\|requested\|confirmed&status=active\|history` | Own session cards (max 100) |
+
+- Rules (data-and-api.md): title 3-80, description ≤ 2,000, notes ≤ 500 (public text filter), BCP 47 `playLanguage`, duration ≤ 24 h, start ≤ 90 days ahead, end in the future; 10 unexpired drafts, 5 published, 20 active memberships (`DRAFT_LIMIT_REACHED`, `PUBLISHED_LIMIT_REACHED`, `MEMBERSHIP_LIMIT_REACHED`); creation 5/h per user and 20/h per IP, other writes 30/min (60/min per IP) and 20 edits per session per day, cancellation in the separate safety bucket, reads 60/min (120/min per IP).
+- Locks: actor user, then the session row. Group/team/role rows follow the validated slot plan in place; a playing host takes the first free slot.
+- Requests, approvals and assignments of other players arrive in step 4.
+- The device E2E smoke (`npm run e2e:server:smoke`) hosts and publishes a four-player table and checks the three open seats.
+
 ## Durable command prototype (Workflow SDK)
 
 Roadmap step 1 asks to prove the [durable command contract](../magic-session-planner-docs/delivery-and-recovery.md) on the selected Vercel Workflow/Nest consumer before features use it. `POST /v1/diagnostics/command-probe` is that prototype; business commands reuse the same pieces from step 3.
