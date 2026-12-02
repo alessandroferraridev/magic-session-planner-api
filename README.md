@@ -126,6 +126,7 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Display names: 2-40 code points after trimming, no control/format characters, versioned impersonation filter (`src/auth/profile-rules.ts`); `422 CONTENT_NOT_ALLOWED`. Policy version `CURRENT_POLICY_VERSION` must be acknowledged.
 - Provider verification uses `jose` with each provider's published JWKS. Tests inject a controlled issuer through DI (`test/support/controlled-issuer.ts`); no configuration disables verification.
 - Coverage: authentication logic files have a 90% branch gate in `jest.config.js`.
+- Retention: `npm run maintenance:retention` deletes, in bounded batches (5,000 rows per table per run), expired auth transactions, sessions 30 days after they ended (revocation, absolute limit or 30-day inactivity) with their refresh hashes, consumed refresh tokens after 30 days, throttle buckets after 24 hours and terminal command receipts after 8 days. The **Maintenance** workflow runs it daily at 03:17 UTC on staging (production on demand once migrated).
 - Not yet: identity linking/unlinking and the Apple flows (disabled provider), account deletion (later step).
 
 ## Durable command prototype (Workflow SDK)

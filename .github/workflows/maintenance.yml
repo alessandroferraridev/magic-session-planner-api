@@ -1,0 +1,49 @@
+name: Maintenance
+
+# Daily bounded retention (operations.md "Retention schedule"): expired auth
+# transactions, ended sessions after their 30-day tombstone, consumed refresh
+# tokens after 30 days, throttle buckets after 24 hours and terminal command
+# receipts after 8 days. Uses the environment's direct database URL; prints
+# only counts. Production joins the schedule once it has been migrated.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  retention:
+    name: Retention (${{ inputs.environment || 'staging' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment || 'staging' }}
+    env:
+      APP_ENV: ${{ inputs.environment || 'staging' }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+      DATABASE_SSL: 'true'
+      DATABASE_POOL_MAX: '1'
+      DATABASE_CONNECT_TIMEOUT_MS: '15000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run retention
+        run: |
+          npm run --silent maintenance:retention | tee "$RUNNER_TEMP/retention.json"
+          echo "Retention counts: \`$(tail -1 "$RUNNER_TEMP/retention.json")\`" >> "$GITHUB_STEP_SUMMARY"
