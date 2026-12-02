@@ -18,7 +18,7 @@ Start with the [shared development plan](../magic-session-planner-docs/README.md
 | Tests | Jest (native ESM) unit, integration and Supertest HTTP E2E suites against real PostGIS, coverage gates 80/75 |
 | CI | GitHub Actions on standard `ubuntu-latest` runners |
 
-Authentication, sessions and the other feature modules arrive in later roadmap steps; no business route exists yet.
+`GET /v1/auth/providers` (public, cacheable 5 minutes) lists the enabled sign-in providers and their per-platform flow (Google native on both platforms; Apple native on iOS, browser on Android). `AuthProvidersService.requireEnabled()` refuses disabled providers with `403 AUTH_PROVIDER_DISABLED`; step 2 sign-in routes use it. Sign-in, sessions and the other feature modules arrive in later roadmap steps.
 
 ## Prerequisites
 
@@ -61,6 +61,7 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | `DATABASE_SSL` | no | `false` | must be `true` in staging and production |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `3000` | bounds readiness latency when the database is down |
 | `LOG_LEVEL` | no | `info` | pino level or `silent` |
+| `AUTH_PROVIDERS` | no | `google` | Enabled sign-in providers (`google`, `apple`), comma-separated, in display order. Apple is prepared in code but disabled until the Apple Developer Program is funded |
 | `TEST_DATABASE_ADMIN_URL` | tests only | `postgres://msp:msp_local_only@localhost:5432/postgres` | loopback hosts only |
 
 ## Commands

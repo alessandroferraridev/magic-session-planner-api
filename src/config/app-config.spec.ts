@@ -28,6 +28,7 @@ describe('loadConfig', () => {
       },
       logLevel: 'info',
       apiDocsEnabled: true,
+      authProviders: ['google'],
       commands: { probeEnabled: false, digestKey: null },
     });
     expect(Object.isFrozen(config)).toBe(true);
@@ -119,6 +120,25 @@ describe('loadConfig', () => {
       'COMMAND_DIGEST_KEY is invalid',
     );
   });
+
+  it('enables Google only by default and Apple only when configured', () => {
+    expect(loadConfig(base).authProviders).toEqual(['google']);
+    expect(
+      loadConfig({ ...base, AUTH_PROVIDERS: ' Google , apple ' }).authProviders,
+    ).toEqual(['google', 'apple']);
+    expect(
+      loadConfig({ ...base, AUTH_PROVIDERS: 'apple' }).authProviders,
+    ).toEqual(['apple']);
+  });
+
+  it.each(['', ' , ', 'facebook', 'google,google', 'google,password'])(
+    'rejects AUTH_PROVIDERS=%j',
+    (value) => {
+      expect(problemsOf({ ...base, AUTH_PROVIDERS: value })).toContain(
+        'AUTH_PROVIDERS must be a non-empty comma-separated subset of: google, apple',
+      );
+    },
+  );
 
   it('never echoes variable values in validation errors', () => {
     try {
