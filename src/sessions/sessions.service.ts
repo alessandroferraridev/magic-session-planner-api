@@ -272,7 +272,7 @@ export class SessionsService {
     const hostParticipates = input.hostParticipates ?? true;
     const digest = keyedHash(
       this.keys.hashKey,
-      `session.create\n${canonicalJson({ ...input, hostParticipates })}`,
+      `session.create\n${canonicalJson(Object.assign({}, input, { hostParticipates }))}`,
     );
 
     const transaction = await this.transaction();
@@ -726,8 +726,7 @@ export class SessionsService {
     assignments: store.AssignmentRow[],
   ): SessionDto {
     const unassigned = row.confirmed - assignments.length;
-    return {
-      ...this.toCard(row, viewer),
+    return Object.assign(this.toCard(row, viewer), {
       version: row.version,
       host: { id: row.host_id, displayName: row.host_display_name },
       description: row.description,
@@ -768,6 +767,6 @@ export class SessionsService {
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
       publishedAt: iso(row.published_at),
-    };
+    });
   }
 }
