@@ -6,6 +6,7 @@ import { buildLoggerParams } from './common/logging/logger-options.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
+import { FormatsModule } from './formats/formats.module.js';
 import {
   PlacesModule,
   type PlacesModuleOptions,
@@ -57,6 +58,7 @@ export class AppModule {
         HealthModule,
         AuthModule.register(options.auth),
         PlacesModule.register(options.places),
+        FormatsModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
         // Workflow queue/step routes (.well-known/workflow/v1), only when a
         // durable command is exposed. Tests run steps in-process instead.

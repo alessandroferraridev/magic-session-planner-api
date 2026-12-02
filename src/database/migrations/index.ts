@@ -3,6 +3,7 @@ import { CreateCommandOperations1764633600000 } from './1764633600000-CreateComm
 import { CreateAuthentication1764720000000 } from './1764720000000-CreateAuthentication.js';
 import { AuthLinkingAndApple1764806400000 } from './1764806400000-AuthLinkingAndApple.js';
 import { CreatePlaces1764892800000 } from './1764892800000-CreatePlaces.js';
+import { CreateFormatSuggestions1764979200000 } from './1764979200000-CreateFormatSuggestions.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -15,4 +16,5 @@ export const migrations = [
   CreateAuthentication1764720000000,
   AuthLinkingAndApple1764806400000,
   CreatePlaces1764892800000,
+  CreateFormatSuggestions1764979200000,
 ];
