@@ -64,6 +64,57 @@ const venue = await post(
   tokens.accessToken,
 );
 if (venue.city?.name !== 'Milan') throw new Error('venue city not resolved');
+// Host a four-player Commander table: the playing host leaves three seats.
+const auth = { Authorization: `Bearer ${tokens.accessToken}` };
+const catalogue = await (
+  await fetch(`${base}/v1/formats`, { headers: auth })
+).json();
+const hex = Date.now().toString(16).padStart(12, '0');
+const key = `${hex.slice(0, 8)}-${hex.slice(8)}-7${randomBytes(2).toString('hex').slice(1)}-8${randomBytes(2).toString('hex').slice(1)}-${randomBytes(6).toString('hex')}`;
+const hour = 3_600_000;
+const created = await fetch(`${base}/v1/sessions`, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': key,
+    ...auth,
+  },
+  body: JSON.stringify({
+    venueId: venue.id,
+    title: 'Smoke Commander night',
+    playLanguage: 'it',
+    startsAt: new Date(Date.now() + 48 * hour).toISOString(),
+    endsAt: new Date(Date.now() + 52 * hour).toISOString(),
+    capacity: 4,
+    formatSelection: {
+      formatCode: 'commander',
+      formatRevision: catalogue.revision,
+      profileCode: 'commander-multiplayer',
+      schemaVersion: catalogue.schemaVersion,
+      medium: 'paper',
+      playIntent: 'casual',
+      gamePlan: {
+        mode: 'single-game',
+        structure: 'free-for-all',
+        playersPerGame: 4,
+      },
+      settings: {
+        commander: { bracketRevision: catalogue.revision, targetBracket: 2 },
+      },
+      logistics: { deckSupply: 'bring-own', proxyPolicy: 'by-agreement' },
+    },
+  }),
+});
+if (created.status !== 201)
+  throw new Error(`POST /v1/sessions → ${created.status}`);
+const draft = await created.json();
+const published = await post(
+  `/v1/sessions/${draft.id}/publish`,
+  { expectedVersion: draft.version },
+  tokens.accessToken,
+);
+if (published.lifecycle !== 'published' || published.availableSeats !== 3)
+  throw new Error('session not published with three open seats');
 // A token for another nonce must be rejected by the real verifier.
 const again = await post('/v1/auth/google/start', {
   installationId,

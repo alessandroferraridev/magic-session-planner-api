@@ -37,6 +37,13 @@ export const ErrorCode = {
   CITY_UNRESOLVED: 'CITY_UNRESOLVED',
   VENUE_LIMIT_REACHED: 'VENUE_LIMIT_REACHED',
   SUGGESTION_LIMIT_REACHED: 'SUGGESTION_LIMIT_REACHED',
+  FORMAT_PROFILE_CHANGED: 'FORMAT_PROFILE_CHANGED',
+  UNSUPPORTED_FORMAT_SCHEMA: 'UNSUPPORTED_FORMAT_SCHEMA',
+  TABLE_FULL: 'TABLE_FULL',
+  DRAFT_LIMIT_REACHED: 'DRAFT_LIMIT_REACHED',
+  PUBLISHED_LIMIT_REACHED: 'PUBLISHED_LIMIT_REACHED',
+  MEMBERSHIP_LIMIT_REACHED: 'MEMBERSHIP_LIMIT_REACHED',
+  SESSION_CLOSED: 'SESSION_CLOSED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -127,6 +134,16 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   VENUE_LIMIT_REACHED: 'You have reached the maximum number of saved venues',
   SUGGESTION_LIMIT_REACHED:
     'You already have the maximum number of open suggestions',
+  FORMAT_PROFILE_CHANGED: 'The format revision changed; pick the format again',
+  UNSUPPORTED_FORMAT_SCHEMA:
+    'This format setup is not supported; update the app',
+  TABLE_FULL: 'There are no seats left',
+  DRAFT_LIMIT_REACHED: 'You have reached the maximum number of drafts',
+  PUBLISHED_LIMIT_REACHED:
+    'You have reached the maximum number of published games',
+  MEMBERSHIP_LIMIT_REACHED:
+    'You have reached the maximum number of active games',
+  SESSION_CLOSED: 'This session can no longer be changed',
 };
 
 export function codeForStatus(status: number): ErrorCode {
