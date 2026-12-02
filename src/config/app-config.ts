@@ -129,6 +129,15 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   GOOGLE_WEB_CLIENT_ID?: string;
+
+  /**
+   * Geoapify Free API key (server-side only) for host address lookup and
+   * canonical city resolution. Without it lookups answer 503
+   * GEOCODING_UNAVAILABLE; there is no paid fallback.
+   */
+  @IsOptional()
+  @IsString()
+  GEOAPIFY_API_KEY?: string;
 }
 
 export interface AppConfig {
@@ -157,6 +166,10 @@ export interface AppConfig {
     readonly apple: AppleConfig | null;
     /** AES-256-GCM key for provider revocation credentials; required with Apple. */
     readonly credentialKey: Buffer | null;
+  };
+  readonly places: {
+    /** Null: geocoding is explicitly unavailable (no paid fallback). */
+    readonly geoapifyApiKey: string | null;
   };
   readonly commands: {
     /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
@@ -332,6 +345,9 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
       googleWebClientId: env.GOOGLE_WEB_CLIENT_ID?.trim() || null,
       apple,
       credentialKey: credentialKey === 'invalid' ? null : credentialKey,
+    }),
+    places: Object.freeze({
+      geoapifyApiKey: env.GEOAPIFY_API_KEY?.trim() || null,
     }),
     commands: Object.freeze({
       probeEnabled: env.COMMAND_PROBE_ENABLED,

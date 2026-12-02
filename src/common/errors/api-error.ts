@@ -33,6 +33,9 @@ export const ErrorCode = {
   PROVIDER_ALREADY_LINKED: 'PROVIDER_ALREADY_LINKED',
   IDENTITY_NOT_LINKED: 'IDENTITY_NOT_LINKED',
   LAST_IDENTITY: 'LAST_IDENTITY',
+  GEOCODING_UNAVAILABLE: 'GEOCODING_UNAVAILABLE',
+  CITY_UNRESOLVED: 'CITY_UNRESOLVED',
+  VENUE_LIMIT_REACHED: 'VENUE_LIMIT_REACHED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -118,6 +121,9 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PROVIDER_ALREADY_LINKED: 'This sign-in method is already linked',
   IDENTITY_NOT_LINKED: 'This sign-in method is not linked',
   LAST_IDENTITY: 'The last sign-in method cannot be removed',
+  GEOCODING_UNAVAILABLE: 'Address lookup is temporarily unavailable',
+  CITY_UNRESOLVED: 'No city could be found for this location',
+  VENUE_LIMIT_REACHED: 'You have reached the maximum number of saved venues',
 };
 
 export function codeForStatus(status: number): ErrorCode {

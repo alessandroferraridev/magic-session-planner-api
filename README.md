@@ -65,6 +65,7 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` | no | `magic-session-planner-api` / `magic-session-planner-app` | Access token `iss` / `aud` |
 | `AUTH_HASH_KEY` | staging/production | ephemeral locally | HMAC key (32+ chars) for installation and IP throttle buckets |
 | `GOOGLE_WEB_CLIENT_ID` | staging/production when Google is enabled | | Google OAuth Web client ID = expected ID token audience |
+| `GEOAPIFY_API_KEY` | no (lookups answer `503 GEOCODING_UNAVAILABLE` without it) | | Geoapify Free key, server-side only: host address lookup and canonical city/timezone resolution. No paid fallback |
 | `APPLE_BUNDLE_ID`, `APPLE_SERVICE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_REDIRECT_URI`, `APPLE_APP_RETURN_URL` | only when Apple is enabled | | App ID (native audience), Services ID (browser audience), Team/Key IDs and the PKCS#8 Sign in with Apple key, the HTTPS callback `https://<host>/v1/auth/apple/callback`, the app return route (`magicsessionplanner[-variant]://...`) |
 | `AUTH_CREDENTIAL_KEY` | only when Apple is enabled | | Base64 of 32 random bytes; encrypts provider revocation credentials |
 | `AUTH_PROVIDERS` | no | `google` | Enabled sign-in providers (`google`, `apple`), comma-separated, in display order. Apple is prepared in code but disabled until the Apple Developer Program is funded |
@@ -138,6 +139,20 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Retention: `npm run maintenance:retention` deletes, in bounded batches (5,000 rows per table per run), expired auth transactions, sessions 30 days after they ended (revocation, absolute limit or 30-day inactivity) with their refresh hashes, consumed refresh tokens after 30 days, throttle buckets after 24 hours and terminal command receipts after 8 days. The **Maintenance** workflow runs it daily at 03:17 UTC on staging (production on demand once migrated).
 - Apple (implemented, **disabled**: every Apple route answers `403 AUTH_PROVIDER_DISABLED` until `AUTH_PROVIDERS` includes `apple`): iOS native exchange requires the authorization code, exchanged at Apple for the refresh token kept only AES-256-GCM-encrypted (`AUTH_CREDENTIAL_KEY`, outside PostgreSQL) to revoke the grant on unlink/deletion. Unlinking queues the revocation in `provider_revocations`; it is attempted immediately and retried by the maintenance run with exponential backoff (1 minute to 24 hours). Tests use a controlled Apple client and issuer (`test/support/controlled-apple-client.ts`, `test/support/apple-env.ts`); Apple's real endpoints are never called in CI.
 - Not yet: account deletion (later step), real-provider Apple smoke checks (need the Apple Developer Program).
+
+## Places: address lookup, cities and venues (roadmap step 3)
+
+| Route | Notes |
+| --- | --- |
+| `POST /v1/locations/search` | Host address lookup (query 3-200 characters in the body, never logged). 10/min per user, 30/min per IP, 5/s globally (Geoapify Free) |
+| `GET /v1/venues/mine` | Own saved venues with exact address/point (owner only) |
+| `POST /v1/venues` | Name 2-80, category `public_space`/`private_home` (descriptive only), address ≤ 500, exact point, optional IANA timezone and accessibility notes ≤ 500. The canonical city (provider ID, shared centroid, timezone) is resolved from the point; `422 CITY_UNRESOLVED` when none, `409 VENUE_LIMIT_REACHED` after 20 |
+| `PATCH /v1/venues/:id` | `expectedRevision` required (`409` when stale); moving the point re-resolves the city |
+| `DELETE /v1/venues/:id` | Removes the venue and its saved location |
+
+- `cities` holds one row per provider city with a `geography(Point, 4326)` centroid (GiST index): discovery will use only this shared point. Exact venue points live in `venue_locations`, readable only by the owner, for public spaces and private homes alike.
+- `src/places/geocoder.ts`: Geoapify adapter (`/v1/geocode/search`, `/v1/geocode/reverse?type=city`); without a key every lookup is explicitly unavailable. Tests inject `test/support/controlled-geocoder.ts`; the device E2E server uses `test/e2e-server/e2e-geocoder.mjs` (Milan, Tokyo fixtures).
+- Text fields: NFC, trimmed, code-point lengths, no control/format characters (`src/common/validation/text-rules.ts`).
 
 ## Durable command prototype (Workflow SDK)
 

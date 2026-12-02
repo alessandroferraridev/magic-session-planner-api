@@ -2,6 +2,7 @@ import { EnablePostgis1764547200000 } from './1764547200000-EnablePostgis.js';
 import { CreateCommandOperations1764633600000 } from './1764633600000-CreateCommandOperations.js';
 import { CreateAuthentication1764720000000 } from './1764720000000-CreateAuthentication.js';
 import { AuthLinkingAndApple1764806400000 } from './1764806400000-AuthLinkingAndApple.js';
+import { CreatePlaces1764892800000 } from './1764892800000-CreatePlaces.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -13,4 +14,5 @@ export const migrations = [
   CreateCommandOperations1764633600000,
   CreateAuthentication1764720000000,
   AuthLinkingAndApple1764806400000,
+  CreatePlaces1764892800000,
 ];

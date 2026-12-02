@@ -13,6 +13,8 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createApp } from '../../dist/app.setup.js';
 import { loadConfig } from '../../dist/config/app-config.js';
 import { PROVIDER_KEY_SETS } from '../../dist/auth/provider-token-verifier.js';
+import { GEOCODER } from '../../dist/places/geocoder.js';
+import { e2eGeocoder } from './e2e-geocoder.mjs';
 
 if (process.env.APP_ENV !== 'test') {
   console.error('The E2E server only runs with APP_ENV=test');
@@ -78,6 +80,8 @@ const app = await createApp(config, {
       { provide: PROVIDER_KEY_SETS, useValue: { google: keySet, apple: keySet } },
     ],
   },
+  // Fixture addresses/cities instead of Geoapify (no key, no network).
+  places: { providers: [{ provide: GEOCODER, useValue: e2eGeocoder }] },
 });
 await app.listen(config.port, '0.0.0.0');
 console.log(`E2E API listening on ${config.port} (controlled issuer)`);

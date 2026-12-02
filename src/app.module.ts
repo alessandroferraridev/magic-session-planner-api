@@ -6,6 +6,10 @@ import { buildLoggerParams } from './common/logging/logger-options.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
+import {
+  PlacesModule,
+  type PlacesModuleOptions,
+} from './places/places.module.js';
 import { WorkflowModule } from '@workflow/nest';
 import {
   DiagnosticsModule,
@@ -14,6 +18,7 @@ import {
 
 export interface AppModuleOptions {
   auth?: AuthModuleOptions;
+  places?: PlacesModuleOptions;
   diagnostics?: DiagnosticsOptions;
   /** Set false to omit WorkflowModule (tests drive steps in-process). */
   workflowRuntime?: boolean;
@@ -51,6 +56,7 @@ export class AppModule {
         LoggerModule.forRoot(buildLoggerParams(config)),
         HealthModule,
         AuthModule.register(options.auth),
+        PlacesModule.register(options.places),
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
         // Workflow queue/step routes (.well-known/workflow/v1), only when a
         // durable command is exposed. Tests run steps in-process instead.

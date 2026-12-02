@@ -57,6 +57,7 @@ describe('loadConfig', () => {
         apple: null,
         credentialKey: null,
       },
+      places: { geoapifyApiKey: null },
       commands: { probeEnabled: false, digestKey: null },
     });
     expect(Object.isFrozen(config)).toBe(true);
