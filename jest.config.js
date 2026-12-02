@@ -50,5 +50,10 @@ export default {
   coverageReporters: ['text-summary', 'lcov'],
   coverageThreshold: {
     global: { statements: 80, branches: 75, functions: 80, lines: 80 },
+    // Critical authentication logic: 90% branches (testing-strategy.md).
+    // Controllers, DTOs and the guard's constructor only add decorator-metadata
+    // artifact branches; their behavior is covered by the HTTP E2E suite.
+    './src/auth/{auth.service,auth-store,auth-keys.service,provider-token-verifier,throttle,profile-rules,me.service,auth-crypto,auth-providers.service,identity-providers}.ts':
+      { branches: 90, statements: 90 },
   },
 };
