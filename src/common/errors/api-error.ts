@@ -22,6 +22,7 @@ export const ErrorCode = {
   OPERATION_EXPIRED: 'OPERATION_EXPIRED',
   OPERATION_NOT_FOUND: 'OPERATION_NOT_FOUND',
   PROBE_REJECTED: 'PROBE_REJECTED',
+  AUTH_PROVIDER_DISABLED: 'AUTH_PROVIDER_DISABLED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -95,6 +96,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   OPERATION_EXPIRED: 'The operation expired before it could run',
   OPERATION_NOT_FOUND: 'Operation not found',
   PROBE_REJECTED: 'The probe command was rejected',
+  AUTH_PROVIDER_DISABLED: 'This sign-in method is not available',
 };
 
 export function codeForStatus(status: number): ErrorCode {

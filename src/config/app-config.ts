@@ -1,5 +1,10 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import {
+  IDENTITY_PROVIDER_IDS,
+  isIdentityProviderId,
+  type IdentityProviderId,
+} from '../auth/identity-providers.js';
+import {
   IsBoolean,
   IsOptional,
   MinLength,
@@ -90,6 +95,13 @@ class EnvironmentVariables {
   @IsString()
   @MinLength(32)
   COMMAND_DIGEST_KEY?: string;
+
+  /**
+   * Comma-separated sign-in providers enabled in this deployment. Apple is
+   * implemented-ready but off until the Apple Developer Program is funded.
+   */
+  @IsString()
+  AUTH_PROVIDERS = 'google';
 }
 
 export interface AppConfig {
@@ -104,6 +116,8 @@ export interface AppConfig {
   readonly logLevel: LogLevel;
   /** Swagger UI and OpenAPI JSON routes are never registered in production. */
   readonly apiDocsEnabled: boolean;
+  /** Enabled sign-in providers, in display order. Never empty. */
+  readonly authProviders: readonly IdentityProviderId[];
   readonly commands: {
     /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
     readonly probeEnabled: boolean;
@@ -112,6 +126,18 @@ export interface AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** Parses AUTH_PROVIDERS; null when empty, unknown or duplicated. */
+export function parseAuthProviders(
+  value: string | undefined,
+): IdentityProviderId[] | null {
+  const ids = (value ?? '')
+    .split(',')
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
+  return ids.every((id) => isIdentityProviderId(id)) ? ids : null;
+}
 
 export class ConfigValidationError extends Error {
   constructor(readonly problems: string[]) {
@@ -154,6 +180,13 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
   }
 
   const remote = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
+  const authProviders = parseAuthProviders(env.AUTH_PROVIDERS);
+  if (!authProviders) {
+    problems.push(
+      `AUTH_PROVIDERS must be a non-empty comma-separated subset of: ${IDENTITY_PROVIDER_IDS.join(', ')}`,
+    );
+  }
+
   if (env.COMMAND_PROBE_ENABLED === true) {
     if (env.APP_ENV === 'production') {
       problems.push('COMMAND_PROBE_ENABLED must be false in production');
@@ -184,6 +217,7 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
     }),
     logLevel: env.LOG_LEVEL,
     apiDocsEnabled: env.APP_ENV !== 'production',
+    authProviders: Object.freeze([...(authProviders ?? [])]),
     commands: Object.freeze({
       probeEnabled: env.COMMAND_PROBE_ENABLED,
       digestKey: env.COMMAND_DIGEST_KEY ?? null,
