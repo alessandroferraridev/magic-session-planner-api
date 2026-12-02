@@ -9,10 +9,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Redirect,
   Req,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiExcludeEndpoint,
+  ApiNotFoundResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -24,7 +28,12 @@ import {
 import type { Request } from 'express';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import {
+  AppleCallbackDto,
+  AppleNotificationDto,
+  AuthCompleteRequestDto,
   AuthExchangeRequestDto,
+  IdentityChangeRequestDto,
+  IdentityStartRequestDto,
   AuthSessionListDto,
   AuthStartRequestDto,
   AuthStartResponseDto,
@@ -41,6 +50,7 @@ import {
   type AuthContext,
 } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { IdentityLinkService } from './identity-link.service.js';
 import { MeService } from './me.service.js';
 
 const providerParam = ApiParam({ name: 'provider', enum: ['google', 'apple'] });
@@ -49,6 +59,61 @@ const providerParam = ApiParam({ name: 'provider', enum: ['google', 'apple'] });
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  @Post('complete')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    operationId: 'completeBrowserSignIn',
+    summary:
+      'Redeem the one-time browser completion code (Apple on Android) with the app-held verifier',
+  })
+  @ApiOkResponse({ type: AuthTokensDto })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: 'AUTH_TRANSACTION_INVALID',
+  })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorDto,
+    description: 'PROVIDER_CREDENTIAL_INVALID',
+  })
+  complete(
+    @Body() body: AuthCompleteRequestDto,
+    @Req() req: Request,
+  ): Promise<AuthTokensDto> {
+    return this.auth.complete(body, req.ip ?? 'unknown');
+  }
+
+  /** Apple form-post return; answers with a 303 to the fixed app route. */
+  @Post('apple/callback')
+  @Redirect(undefined, 303)
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  @ApiExcludeEndpoint()
+  async appleCallback(
+    @Body() body: AppleCallbackDto,
+    @Req() req: Request,
+  ): Promise<{ url: string }> {
+    return { url: await this.auth.appleCallback(body, req.ip ?? 'unknown') };
+  }
+
+  @Post('apple/notifications')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'appleServerNotification',
+    summary:
+      'Apple-signed server-to-server account events (no application credential)',
+  })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorDto,
+    description: 'PROVIDER_CREDENTIAL_INVALID',
+  })
+  async appleNotifications(
+    @Body() body: AppleNotificationDto,
+  ): Promise<Record<string, never>> {
+    await this.auth.handleAppleNotification(body.payload);
+    return {};
+  }
 
   @Post(':provider/start')
   @HttpCode(200)
@@ -145,7 +210,10 @@ export class AuthController {
 @Authenticated()
 @AllowIncompleteOnboarding()
 export class MeController {
-  constructor(private readonly me: MeService) {}
+  constructor(
+    private readonly me: MeService,
+    private readonly links: IdentityLinkService,
+  ) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -207,5 +275,80 @@ export class MeController {
   @ApiOkResponse({ type: IdentityListDto })
   identities(@CurrentAuth() auth: AuthContext): Promise<IdentityListDto> {
     return this.me.identities(auth.userId);
+  }
+
+  @Post('identities/:provider/start')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @providerParam
+  @ApiOperation({
+    operationId: 'startIdentityChange',
+    summary:
+      'Create the single-use transaction for linking or unlinking a provider',
+  })
+  @ApiOkResponse({ type: AuthStartResponseDto })
+  startIdentityChange(
+    @CurrentAuth() auth: AuthContext,
+    @Param('provider') provider: string,
+    @Body() body: IdentityStartRequestDto,
+    @Req() req: Request,
+  ): Promise<AuthStartResponseDto> {
+    return this.links.start(auth.userId, provider, body, req.ip ?? 'unknown');
+  }
+
+  @Post('identities/:provider/link')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @providerParam
+  @ApiOperation({
+    operationId: 'linkIdentity',
+    summary:
+      'Link a provider with fresh proofs of the current and the new identity',
+  })
+  @ApiOkResponse({ type: IdentityListDto })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: 'IDENTITY_ALREADY_LINKED or PROVIDER_ALREADY_LINKED',
+  })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorDto,
+    description: 'PROVIDER_CREDENTIAL_INVALID',
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'RATE_LIMITED',
+  })
+  link(
+    @CurrentAuth() auth: AuthContext,
+    @Param('provider') provider: string,
+    @Body() body: IdentityChangeRequestDto,
+  ): Promise<IdentityListDto> {
+    return this.links.link(auth.userId, provider, body);
+  }
+
+  @Delete('identities/:provider')
+  @HttpCode(204)
+  @providerParam
+  @ApiOperation({
+    operationId: 'unlinkIdentity',
+    summary:
+      'Unlink a provider with a fresh proof of the remaining one; revokes every session',
+  })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({
+    type: ApiErrorDto,
+    description: 'IDENTITY_NOT_LINKED',
+  })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'LAST_IDENTITY' })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorDto,
+    description: 'PROVIDER_CREDENTIAL_INVALID',
+  })
+  unlink(
+    @CurrentAuth() auth: AuthContext,
+    @Param('provider') provider: string,
+    @Body() body: IdentityChangeRequestDto,
+  ): Promise<void> {
+    return this.links.unlink(auth.userId, provider, body);
   }
 }

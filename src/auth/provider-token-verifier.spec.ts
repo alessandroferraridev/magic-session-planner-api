@@ -59,6 +59,7 @@ describe('ProviderTokenVerifier', () => {
       provider: 'google',
       issuer: 'https://accounts.google.com',
       subject: 'subject-1',
+      issuedAt: expect.any(Number),
     });
   });
 

@@ -29,6 +29,10 @@ export const ErrorCode = {
   ACCOUNT_UNAVAILABLE: 'ACCOUNT_UNAVAILABLE',
   ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
   POLICY_VERSION_OUTDATED: 'POLICY_VERSION_OUTDATED',
+  IDENTITY_ALREADY_LINKED: 'IDENTITY_ALREADY_LINKED',
+  PROVIDER_ALREADY_LINKED: 'PROVIDER_ALREADY_LINKED',
+  IDENTITY_NOT_LINKED: 'IDENTITY_NOT_LINKED',
+  LAST_IDENTITY: 'LAST_IDENTITY',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -110,6 +114,10 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   ACCOUNT_UNAVAILABLE: 'This account is not available',
   ONBOARDING_REQUIRED: 'Complete your profile to continue',
   POLICY_VERSION_OUTDATED: 'Please review the current terms before continuing',
+  IDENTITY_ALREADY_LINKED: 'This sign-in account belongs to another profile',
+  PROVIDER_ALREADY_LINKED: 'This sign-in method is already linked',
+  IDENTITY_NOT_LINKED: 'This sign-in method is not linked',
+  LAST_IDENTITY: 'The last sign-in method cannot be removed',
 };
 
 export function codeForStatus(status: number): ErrorCode {

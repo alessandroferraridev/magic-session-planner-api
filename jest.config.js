@@ -54,7 +54,7 @@ export default {
     // Critical authentication logic: 90% branches (testing-strategy.md).
     // Controllers, DTOs and the guard's constructor only add decorator-metadata
     // artifact branches; their behavior is covered by the HTTP E2E suite.
-    './src/auth/{auth.service,auth-store,auth-keys.service,provider-token-verifier,throttle,profile-rules,me.service,auth-crypto,auth-providers.service,identity-providers}.ts':
+    './src/auth/{auth.service,auth-store,auth-keys.service,provider-token-verifier,throttle,profile-rules,me.service,auth-crypto,auth-providers.service,identity-providers,auth-proofs.service,identity-link.service,provider-revocations,credential-cipher,apple-config}.ts':
       { branches: 90, statements: 90 },
   },
 };

@@ -48,4 +48,6 @@ export const THROTTLE_RULES = {
   signIn: { limit: 10, windowMs: 10 * 60 * 1000 },
   /** Refresh: 60 per minute per auth session. */
   refresh: { limit: 60, windowMs: 60 * 1000 },
+  /** Linking/unlinking/deletion: 5 per hour per user. */
+  sensitive: { limit: 5, windowMs: 60 * 60 * 1000 },
 } as const satisfies Record<string, ThrottleRule>;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { loadConfig } from '../config/app-config.js';
 import { ApiException } from '../common/errors/api-error.js';
+import { APPLE_TEST_ENV } from '../../test/support/apple-env.js';
 import { AuthProvidersService } from './auth-providers.service.js';
 
 const service = (AUTH_PROVIDERS?: string) =>
@@ -8,7 +9,7 @@ const service = (AUTH_PROVIDERS?: string) =>
     loadConfig({
       APP_ENV: 'test',
       DATABASE_URL: 'postgres://u:p@h/db',
-      ...(AUTH_PROVIDERS ? { AUTH_PROVIDERS } : {}),
+      ...(AUTH_PROVIDERS ? { AUTH_PROVIDERS, ...APPLE_TEST_ENV } : {}),
     }),
   );
 

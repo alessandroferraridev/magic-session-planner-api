@@ -27,7 +27,7 @@ import { BEARER_SCHEME } from '../openapi/openapi.js';
 import { SESSION_INACTIVITY_MS } from './auth-crypto.js';
 import { AuthKeysService } from './auth-keys.service.js';
 import { findActiveSession } from './auth-store.js';
-import { AUTH_CLOCK } from './auth.service.js';
+import { AUTH_CLOCK } from './auth-clock.js';
 
 export interface AuthContext {
   userId: string;

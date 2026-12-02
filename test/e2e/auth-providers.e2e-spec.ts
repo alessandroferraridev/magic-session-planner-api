@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { APPLE_TEST_ENV } from '../support/apple-env.js';
 import { startTestApp } from '../support/test-app.js';
 import { testConfig } from '../support/test-database.js';
 
@@ -8,7 +9,11 @@ const NO_DB = 'postgres://nobody:nothing@127.0.0.1:1/missing';
 
 describe.each([
   ['default deployment (Apple disabled)', {}, ['google']],
-  ['Apple enabled', { AUTH_PROVIDERS: 'google,apple' }, ['google', 'apple']],
+  [
+    'Apple enabled',
+    { AUTH_PROVIDERS: 'google,apple', ...APPLE_TEST_ENV },
+    ['google', 'apple'],
+  ],
 ])('GET /v1/auth/providers — %s', (_name, env, expected) => {
   let app: NestExpressApplication;
 

@@ -1,5 +1,10 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import {
+  parseAppleConfig,
+  parseCredentialKey,
+  type AppleConfig,
+} from '../auth/apple-config.js';
+import {
   IDENTITY_PROVIDER_IDS,
   isIdentityProviderId,
   type IdentityProviderId,
@@ -148,6 +153,10 @@ export interface AppConfig {
     /** Null outside staging/production: an ephemeral key is generated. */
     readonly hashKey: string | null;
     readonly googleWebClientId: string | null;
+    /** Present only when Apple is enabled (all APPLE_* variables validated). */
+    readonly apple: AppleConfig | null;
+    /** AES-256-GCM key for provider revocation credentials; required with Apple. */
+    readonly credentialKey: Buffer | null;
   };
   readonly commands: {
     /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
@@ -265,6 +274,19 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
       );
     }
   }
+  const credentialKey = parseCredentialKey(raw.AUTH_CREDENTIAL_KEY);
+  if (credentialKey === 'invalid')
+    problems.push('AUTH_CREDENTIAL_KEY must be base64 of 32 bytes');
+  let apple: AppleConfig | null = null;
+  if (authProviders?.includes('apple')) {
+    const parsed = parseAppleConfig(raw);
+    problems.push(...parsed.problems);
+    apple = parsed.config;
+    if (credentialKey === null)
+      problems.push(
+        'AUTH_CREDENTIAL_KEY is required when Apple sign-in is enabled',
+      );
+  }
   if (!authProviders) {
     problems.push(
       `AUTH_PROVIDERS must be a non-empty comma-separated subset of: ${IDENTITY_PROVIDER_IDS.join(', ')}`,
@@ -308,6 +330,8 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
       jwtAudience: env.AUTH_JWT_AUDIENCE,
       hashKey: env.AUTH_HASH_KEY ?? null,
       googleWebClientId: env.GOOGLE_WEB_CLIENT_ID?.trim() || null,
+      apple,
+      credentialKey: credentialKey === 'invalid' ? null : credentialKey,
     }),
     commands: Object.freeze({
       probeEnabled: env.COMMAND_PROBE_ENABLED,

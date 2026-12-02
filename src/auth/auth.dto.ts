@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   Equals,
   IsBoolean,
@@ -9,6 +10,7 @@ import {
   Length,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 
 const B64URL_43 = /^[A-Za-z0-9_-]{43}$/;
@@ -48,6 +50,13 @@ export class AuthStartResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   expiresAt: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Browser flows only (Apple on Android): open in the system browser; the app return carries only a one-time completion code',
+  })
+  authorizationUrl?: string;
 }
 
 export class AuthExchangeRequestDto {
@@ -75,6 +84,156 @@ export class AuthExchangeRequestDto {
   @IsString()
   @MaxLength(8192)
   idToken: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Apple on iOS only: the authorization code, exchanged for the grant needed to revoke Apple access on unlink/deletion',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  authorizationCode?: string;
+}
+
+const COMPLETION_CODE = /^[A-Za-z0-9_-]{43}$/;
+
+export class AuthCompleteRequestDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  transactionId: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @Length(43, 128)
+  @Matches(/^[A-Za-z0-9._~-]+$/)
+  codeVerifier: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  installationId: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'One-time code from the app return URL, valid 60 seconds',
+  })
+  @Matches(COMPLETION_CODE)
+  completionCode: string;
+}
+
+/** Fields Apple form-posts to the browser callback (all optional). */
+export class AppleCallbackDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  code?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  state?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8192)
+  id_token?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  user?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  error?: string;
+}
+
+export class AppleNotificationDto {
+  @ApiProperty({
+    type: String,
+    description: 'Apple-signed JWT carrying the server-to-server event',
+  })
+  @IsString()
+  @MaxLength(16384)
+  payload: string;
+}
+
+export class IdentityStartRequestDto extends AuthStartRequestDto {
+  @ApiProperty({
+    type: String,
+    enum: ['link', 'unlink'],
+    description:
+      'link: prove the current and the new provider; unlink: prove the provider that remains',
+  })
+  @IsIn(['link', 'unlink'])
+  action: 'link' | 'unlink';
+}
+
+export class ProviderProofDto {
+  @ApiProperty({
+    type: String,
+    description: 'ID token carrying the transaction nonce',
+  })
+  @IsString()
+  @MaxLength(8192)
+  idToken: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Apple on iOS when linking Apple: authorization code',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  authorizationCode?: string;
+}
+
+export class ProviderProofsDto {
+  @ApiPropertyOptional({ type: ProviderProofDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProviderProofDto)
+  google?: ProviderProofDto;
+
+  @ApiPropertyOptional({ type: ProviderProofDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProviderProofDto)
+  apple?: ProviderProofDto;
+}
+
+export class IdentityChangeRequestDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  transactionId: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @Length(43, 128)
+  @Matches(/^[A-Za-z0-9._~-]+$/)
+  codeVerifier: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  installationId: string;
+
+  @ApiPropertyOptional({
+    type: ProviderProofsDto,
+    description: 'Native proofs per provider, each issued within five minutes',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProviderProofsDto)
+  proofs?: ProviderProofsDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Completion code of a browser proof (Apple on Android)',
+  })
+  @IsOptional()
+  @Matches(COMPLETION_CODE)
+  completionCode?: string;
 }
 
 export class AuthUserSummaryDto {
