@@ -1,18 +1,20 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { loadConfig } from '../config/app-config.js';
+import { stepDatabaseConfig } from '../commands/step-database-config.js';
 import { loadLocalEnvFile } from '../config/load-env-file.js';
 import { buildDataSourceOptions } from './typeorm-options.js';
 
 /**
  * Controlled migration runner: `node dist/database/migrate.js run|revert|show`.
- * Uses the same validated configuration as the API. Migrations run inside a
+ * Validates only the database variables (no application secrets needed),
+ * with the same SSL rules as the API. Migrations run inside a
  * single transaction so a failure leaves the schema unchanged.
  */
 async function main(command: string | undefined): Promise<void> {
   loadLocalEnvFile();
-  const config = loadConfig(process.env);
-  const dataSource = new DataSource(buildDataSourceOptions(config.database));
+  // Database variables only: migrations must not need application secrets.
+  const database = stepDatabaseConfig(process.env);
+  const dataSource = new DataSource(buildDataSourceOptions(database));
   await dataSource.initialize();
   try {
     switch (command) {
