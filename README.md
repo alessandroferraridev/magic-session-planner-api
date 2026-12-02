@@ -65,6 +65,8 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` | no | `magic-session-planner-api` / `magic-session-planner-app` | Access token `iss` / `aud` |
 | `AUTH_HASH_KEY` | staging/production | ephemeral locally | HMAC key (32+ chars) for installation and IP throttle buckets |
 | `GOOGLE_WEB_CLIENT_ID` | staging/production when Google is enabled | | Google OAuth Web client ID = expected ID token audience |
+| `APPLE_BUNDLE_ID`, `APPLE_SERVICE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_REDIRECT_URI`, `APPLE_APP_RETURN_URL` | only when Apple is enabled | | App ID (native audience), Services ID (browser audience), Team/Key IDs and the PKCS#8 Sign in with Apple key, the HTTPS callback `https://<host>/v1/auth/apple/callback`, the app return route (`magicsessionplanner[-variant]://...`) |
+| `AUTH_CREDENTIAL_KEY` | only when Apple is enabled | | Base64 of 32 random bytes; encrypts provider revocation credentials |
 | `AUTH_PROVIDERS` | no | `google` | Enabled sign-in providers (`google`, `apple`), comma-separated, in display order. Apple is prepared in code but disabled until the Apple Developer Program is funded |
 | `TEST_DATABASE_ADMIN_URL` | tests only | `postgres://msp:msp_local_only@localhost:5432/postgres` | loopback hosts only |
 
@@ -118,6 +120,12 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 | `GET /me`, `PATCH /me` | bearer, incomplete accounts allowed | Profile/locale and onboarding: display name, 18+ declaration (cannot be withdrawn), current policy version |
 | `GET /me/auth-sessions`, `DELETE /me/auth-sessions/{id}` | bearer, incomplete accounts allowed | Own devices; revoke one |
 | `GET /me/identities` | bearer, incomplete accounts allowed | Linked providers, without credentials |
+| `POST /me/identities/{provider}/start` | bearer | Single-use `link`/`unlink` transaction (with the Apple authorization URL when a browser proof is needed) |
+| `POST /me/identities/{provider}/link` | bearer, 5/hour/user | Fresh proofs (issued within 5 minutes, same transaction nonce) of the current and the new provider; `409 IDENTITY_ALREADY_LINKED` (never merges accounts) or `PROVIDER_ALREADY_LINKED` |
+| `DELETE /me/identities/{provider}` | bearer, 5/hour/user | Fresh proof of the remaining provider; `409 LAST_IDENTITY`, `404 IDENTITY_NOT_LINKED`; queues the Apple grant revocation and revokes every session |
+| `POST /auth/apple/callback` | Apple form post (state = transaction) | Android browser flow: exchanges the code, verifies the Services-ID token and nonce, `303` to `APPLE_APP_RETURN_URL?code=` (one-time, 60 s) or `?error=cancelled|failed` |
+| `POST /auth/complete` | public, throttled | Redeems the completion code with the app-held verifier and installation |
+| `POST /auth/apple/notifications` | Apple-signed JWT | `consent-revoked`/`account-delete` revoke every session and drop the stored credential |
 
 - Access tokens: RS256 JWT, 15 minutes, `kid`, fixed issuer/audience; refresh tokens: 256-bit opaque secrets stored as SHA-256 hashes, 30-day inactivity and 90-day absolute session limits.
 - Every protected request also checks the session and account in PostgreSQL (`@Authenticated()` guard), so logout, revocation and suspension apply immediately. Product routes additionally require completed onboarding (`403 ONBOARDING_REQUIRED`); `@AllowIncompleteOnboarding()` marks the exceptions.
@@ -127,7 +135,8 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Provider verification uses `jose` with each provider's published JWKS. Tests inject a controlled issuer through DI (`test/support/controlled-issuer.ts`); no configuration disables verification.
 - Coverage: authentication logic files have a 90% branch gate in `jest.config.js`.
 - Retention: `npm run maintenance:retention` deletes, in bounded batches (5,000 rows per table per run), expired auth transactions, sessions 30 days after they ended (revocation, absolute limit or 30-day inactivity) with their refresh hashes, consumed refresh tokens after 30 days, throttle buckets after 24 hours and terminal command receipts after 8 days. The **Maintenance** workflow runs it daily at 03:17 UTC on staging (production on demand once migrated).
-- Not yet: identity linking/unlinking and the Apple flows (disabled provider), account deletion (later step).
+- Apple (implemented, **disabled**: every Apple route answers `403 AUTH_PROVIDER_DISABLED` until `AUTH_PROVIDERS` includes `apple`): iOS native exchange requires the authorization code, exchanged at Apple for the refresh token kept only AES-256-GCM-encrypted (`AUTH_CREDENTIAL_KEY`, outside PostgreSQL) to revoke the grant on unlink/deletion. Unlinking queues the revocation in `provider_revocations`; it is attempted immediately and retried by the maintenance run with exponential backoff (1 minute to 24 hours). Tests use a controlled Apple client and issuer (`test/support/controlled-apple-client.ts`, `test/support/apple-env.ts`); Apple's real endpoints are never called in CI.
+- Not yet: account deletion (later step), real-provider Apple smoke checks (need the Apple Developer Program).
 
 ## Durable command prototype (Workflow SDK)
 

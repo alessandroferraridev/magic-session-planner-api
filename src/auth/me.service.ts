@@ -9,7 +9,7 @@ import type {
   MeDto,
   UpdateMeRequestDto,
 } from './auth.dto.js';
-import { AUTH_CLOCK } from './auth.service.js';
+import { AUTH_CLOCK } from './auth-clock.js';
 import { checkDisplayName, CURRENT_POLICY_VERSION } from './profile-rules.js';
 
 /** Own profile, onboarding, devices and linked identities. */

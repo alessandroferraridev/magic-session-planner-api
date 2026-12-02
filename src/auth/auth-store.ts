@@ -16,7 +16,16 @@ export interface AuthTransactionRow {
   challenge_hash: string;
   expires_at: Date;
   consumed_at: Date | null;
+  verified_provider: IdentityProviderId | null;
+  verified_issuer: string | null;
+  verified_subject: string | null;
+  verified_at: Date | null;
+  provider_credential: Buffer | null;
+  completion_code_hash: string | null;
+  completion_expires_at: Date | null;
 }
+
+export type TransactionAction = 'sign-in' | 'link' | 'unlink';
 
 export interface UserRow {
   id: string;
@@ -43,7 +52,7 @@ export async function insertTransaction(
   tx: Sql,
   input: {
     provider: IdentityProviderId;
-    action: 'sign-in' | 'link';
+    action: TransactionAction;
     actorUserId: string | null;
     installationHash: string;
     platform: Platform;
@@ -389,4 +398,137 @@ export async function listIdentities(
     [userId],
   );
   return rows;
+}
+
+/** Locks a transaction without consuming it (Apple browser callback). */
+export async function lockTransaction(
+  tx: Sql,
+  id: string,
+): Promise<AuthTransactionRow | null> {
+  const { rows } = await tx.query<AuthTransactionRow>(
+    'SELECT * FROM auth_transactions WHERE id = $1 FOR UPDATE',
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Records the identity verified by a browser callback and the hash of its
+ * one-time completion code. Only the first callback of an unconsumed
+ * transaction wins.
+ */
+export async function recordBrowserVerification(
+  tx: Sql,
+  input: {
+    transactionId: string;
+    provider: IdentityProviderId;
+    issuer: string;
+    subject: string;
+    credential: Buffer | null;
+    completionCodeHash: string;
+    completionExpiresAt: Date;
+    now: Date;
+  },
+): Promise<boolean> {
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE auth_transactions
+        SET verified_provider = $2, verified_issuer = $3, verified_subject = $4,
+            verified_at = $5, provider_credential = $6,
+            completion_code_hash = $7, completion_expires_at = $8
+      WHERE id = $1 AND verified_provider IS NULL AND consumed_at IS NULL
+      RETURNING id`,
+    [
+      input.transactionId,
+      input.provider,
+      input.issuer,
+      input.subject,
+      input.now,
+      input.credential,
+      input.completionCodeHash,
+      input.completionExpiresAt,
+    ],
+  );
+  return rows.length > 0;
+}
+
+export interface IdentityRow {
+  id: string;
+  provider: IdentityProviderId;
+  issuer: string;
+  subject: string;
+  revocation_credential: Buffer | null;
+}
+
+/** The user's identities, locked (call after locking the user row). */
+export async function lockUserIdentities(
+  tx: Sql,
+  userId: string,
+): Promise<IdentityRow[]> {
+  const { rows } = await tx.query<IdentityRow>(
+    `SELECT id, provider, issuer, subject, revocation_credential
+       FROM auth_identities WHERE user_id = $1 ORDER BY created_at FOR UPDATE`,
+    [userId],
+  );
+  return rows;
+}
+
+/** Inserts a linked identity; null when a uniqueness rule refused it. */
+export async function insertIdentity(
+  tx: Sql,
+  input: {
+    userId: string;
+    provider: IdentityProviderId;
+    issuer: string;
+    subject: string;
+    credential: Buffer | null;
+    now: Date;
+  },
+): Promise<string | null> {
+  const { rows } = await tx.query<{ id: string }>(
+    `INSERT INTO auth_identities
+       (id, user_id, provider, issuer, subject, revocation_credential, created_at, last_used_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+     ON CONFLICT DO NOTHING RETURNING id`,
+    [
+      randomUUID(),
+      input.userId,
+      input.provider,
+      input.issuer,
+      input.subject,
+      input.credential,
+      input.now,
+    ],
+  );
+  return rows[0]?.id ?? null;
+}
+
+export async function deleteIdentity(
+  tx: Sql,
+  identityId: string,
+): Promise<void> {
+  await tx.query('DELETE FROM auth_identities WHERE id = $1', [identityId]);
+}
+
+/** Replaces (or clears) the encrypted provider revocation credential. */
+export async function setIdentityCredential(
+  tx: Sql,
+  identityId: string,
+  credential: Buffer | null,
+): Promise<void> {
+  await tx.query(
+    'UPDATE auth_identities SET revocation_credential = $2 WHERE id = $1',
+    [identityId, credential],
+  );
+}
+
+/** Queues a retryable provider grant revocation. */
+export async function insertRevocation(
+  tx: Sql,
+  input: { provider: 'apple'; credential: Buffer; now: Date },
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO provider_revocations (id, provider, credential, created_at, next_attempt_at)
+     VALUES ($1, $2, $3, $4, $4)`,
+    [randomUUID(), input.provider, input.credential, input.now],
+  );
 }

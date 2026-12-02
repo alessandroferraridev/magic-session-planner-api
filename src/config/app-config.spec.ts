@@ -5,6 +5,7 @@ import {
   loadConfig,
   parseJwtKeys,
 } from './app-config.js';
+import { APPLE_TEST_ENV } from '../../test/support/apple-env.js';
 
 const SECRET_URL = 'postgres://msp:super-secret-pw@db.internal:5432/msp_dev';
 const base = { APP_ENV: 'local', DATABASE_URL: SECRET_URL };
@@ -53,6 +54,8 @@ describe('loadConfig', () => {
         jwtAudience: 'magic-session-planner-app',
         hashKey: null,
         googleWebClientId: null,
+        apple: null,
+        credentialKey: null,
       },
       commands: { probeEnabled: false, digestKey: null },
     });
@@ -154,10 +157,15 @@ describe('loadConfig', () => {
   it('enables Google only by default and Apple only when configured', () => {
     expect(loadConfig(base).authProviders).toEqual(['google']);
     expect(
-      loadConfig({ ...base, AUTH_PROVIDERS: ' Google , apple ' }).authProviders,
+      loadConfig({
+        ...base,
+        ...APPLE_TEST_ENV,
+        AUTH_PROVIDERS: ' Google , apple ',
+      }).authProviders,
     ).toEqual(['google', 'apple']);
     expect(
-      loadConfig({ ...base, AUTH_PROVIDERS: 'apple' }).authProviders,
+      loadConfig({ ...base, ...APPLE_TEST_ENV, AUTH_PROVIDERS: 'apple' })
+        .authProviders,
     ).toEqual(['apple']);
   });
 

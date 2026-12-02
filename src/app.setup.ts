@@ -41,6 +41,8 @@ export function configureApp(
   app.useLogger(app.get(Logger));
   app.use(requestIdMiddleware);
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  // Apple's browser callback form-posts its result (same size bound).
+  app.useBodyParser('urlencoded', { limit: JSON_BODY_LIMIT, extended: false });
   app.disable('x-powered-by');
   // Vercel terminates TLS and appends the client address to X-Forwarded-For.
   if (process.env.VERCEL) app.set('trust proxy', 1);

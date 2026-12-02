@@ -76,4 +76,55 @@ export class ControlledIssuer {
       .setExpirationTime(now + (claims.expiresInSeconds ?? 3600))
       .sign(claims.signWith ?? this.privateKey);
   }
+
+  /** Apple ID token (native: App ID audience; browser: Services ID audience). */
+  async appleIdToken(claims: {
+    sub: string;
+    aud: string;
+    nonce?: string;
+    issuedAtOffsetSeconds?: number;
+    signWith?: CryptoKey;
+  }): Promise<string> {
+    const now =
+      Math.floor(Date.now() / 1000) + (claims.issuedAtOffsetSeconds ?? 0);
+    const payload: Record<string, unknown> = {
+      email: 'relay@privaterelay.appleid.com',
+      is_private_email: true,
+    };
+    if (claims.nonce !== undefined) payload.nonce = claims.nonce;
+    return new SignJWT(payload)
+      .setProtectedHeader({ alg: 'RS256', kid: this.kid })
+      .setIssuer('https://appleid.apple.com')
+      .setAudience(claims.aud)
+      .setSubject(claims.sub)
+      .setIssuedAt(now)
+      .setExpirationTime(now + 600)
+      .sign(claims.signWith ?? this.privateKey);
+  }
+
+  /** Apple server-to-server notification payload. */
+  async appleNotification(input: {
+    aud: string;
+    type: string;
+    sub: string;
+    signWith?: CryptoKey;
+    rawEvents?: unknown;
+  }): Promise<string> {
+    const now = Math.floor(Date.now() / 1000);
+    return new SignJWT({
+      events:
+        input.rawEvents ??
+        JSON.stringify({
+          type: input.type,
+          sub: input.sub,
+          event_time: now * 1000,
+        }),
+    })
+      .setProtectedHeader({ alg: 'RS256', kid: this.kid })
+      .setIssuer('https://appleid.apple.com')
+      .setAudience(input.aud)
+      .setIssuedAt(now)
+      .setJti(randomUUID())
+      .sign(input.signWith ?? this.privateKey);
+  }
 }
