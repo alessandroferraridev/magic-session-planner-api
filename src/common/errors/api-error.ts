@@ -44,6 +44,10 @@ export const ErrorCode = {
   PUBLISHED_LIMIT_REACHED: 'PUBLISHED_LIMIT_REACHED',
   MEMBERSHIP_LIMIT_REACHED: 'MEMBERSHIP_LIMIT_REACHED',
   SESSION_CLOSED: 'SESSION_CLOSED',
+  JOINING_CLOSED: 'JOINING_CLOSED',
+  REQUEST_LIMIT_REACHED: 'REQUEST_LIMIT_REACHED',
+  REQUEST_REJECTED: 'REQUEST_REJECTED',
+  SLOT_UNAVAILABLE: 'SLOT_UNAVAILABLE',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -144,6 +148,10 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   MEMBERSHIP_LIMIT_REACHED:
     'You have reached the maximum number of active games',
   SESSION_CLOSED: 'This session can no longer be changed',
+  JOINING_CLOSED: 'This game has already started; joining is closed',
+  REQUEST_LIMIT_REACHED: 'This game has too many pending requests',
+  REQUEST_REJECTED: 'The host declined your request for this game',
+  SLOT_UNAVAILABLE: 'That group, team or role has no room',
 };
 
 export function codeForStatus(status: number): ErrorCode {

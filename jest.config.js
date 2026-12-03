@@ -56,6 +56,9 @@ export default {
     // artifact branches; their behavior is covered by the HTTP E2E suite.
     './src/auth/{auth.service,auth-store,auth-keys.service,provider-token-verifier,throttle,profile-rules,me.service,auth-crypto,auth-providers.service,identity-providers,auth-proofs.service,identity-link.service,provider-revocations,credential-cipher,apple-config}.ts':
       { branches: 90, statements: 90 },
+    // Seat capacity, membership transitions and slots (roadmap step 5).
+    './src/sessions/{participation.service,participation-store,slot-rules}.ts':
+      { branches: 90, statements: 90 },
     // Exact-location privacy and geocoding admission (roadmap step 3).
     './src/{places/geocoder,places/places.service,places/places-store,common/validation/text-rules,common/validation/public-text-filter,formats/selection/format-selection,formats/formats.service,sessions/sessions.service,sessions/sessions-store,discovery/discovery.service,discovery/discovery-store}.ts':
       { branches: 90, statements: 90 },

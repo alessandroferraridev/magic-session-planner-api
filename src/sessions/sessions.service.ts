@@ -22,6 +22,7 @@ import {
   type SelectionResult,
 } from '../formats/selection/format-selection.js';
 import * as places from '../places/places-store.js';
+import * as participation from './participation-store.js';
 import * as store from './sessions-store.js';
 import type {
   CreateSessionRequestDto,
@@ -198,6 +199,16 @@ function checkSchedule(startsAt: Date, endsAt: Date, now: Date) {
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+/** Current assignment of a membership, if any. */
+export const slotView = (p: {
+  group_index: number | null;
+  team_index: number | null;
+  role: string | null;
+}) =>
+  p.group_index === null
+    ? null
+    : { groupIndex: p.group_index, teamIndex: p.team_index, role: p.role };
+
 /** City-level card shared by lists and discovery: never venue or address. */
 export function sessionCard(
   row: store.SessionRow,
@@ -250,26 +261,22 @@ export class SessionsService {
     @Inject(AUTH_CLOCK) private readonly clock: () => Date,
   ) {}
 
-  private async transaction() {
+  async transaction() {
     return typeormTransactionRunner(await this.database.ensureInitialized());
   }
 
-  private async throttle(
-    tx: Sql,
-    buckets: [string, ThrottleRule][],
-    now: Date,
-  ) {
+  async throttle(tx: Sql, buckets: [string, ThrottleRule][], now: Date) {
     for (const [bucket, rule] of buckets) {
       const result = await hit(tx, bucket, rule, now);
       if (!result.allowed) throw rateLimited(result.retryAfterSeconds);
     }
   }
 
-  private ip(ip: string) {
+  ip(ip: string) {
     return keyedHash(this.keys.hashKey, `ip:${ip}`);
   }
 
-  private writeBuckets(userId: string, ip: string): [string, ThrottleRule][] {
+  writeBuckets(userId: string, ip: string): [string, ThrottleRule][] {
     return [
       [`write:user:${userId}`, SESSION_THROTTLES.writeUser],
       [`write:ip:${this.ip(ip)}`, SESSION_THROTTLES.writeIp],
@@ -277,7 +284,7 @@ export class SessionsService {
   }
 
   /** Protected ordinary reads: committed before the read itself. */
-  private async admitRead(userId: string, ip: string) {
+  async admitRead(userId: string, ip: string) {
     const transaction = await this.transaction();
     await transaction((tx) =>
       this.throttle(
@@ -393,7 +400,7 @@ export class SessionsService {
     return this.detailAfterWrite(id, userId);
   }
 
-  private async checkMembershipCap(tx: Sql, userId: string, now: Date) {
+  async checkMembershipCap(tx: Sql, userId: string, now: Date) {
     if (
       (await store.countActiveMemberships(tx, userId, now)) >=
       SESSION_LIMITS.activeMemberships
@@ -409,7 +416,7 @@ export class SessionsService {
    * Loads a session for a host-only mutation under the session lock: hides
    * drafts of others, forbids visible sessions of others.
    */
-  private async lockOwned(tx: Sql, userId: string, sessionId: string) {
+  async lockOwned(tx: Sql, userId: string, sessionId: string) {
     if (!(await store.lockSession(tx, sessionId))) throw notFound();
     const row = (await store.findSession(tx, sessionId)) as store.SessionRow;
     if (row.host_id !== userId) {
@@ -420,7 +427,7 @@ export class SessionsService {
     return row;
   }
 
-  private ensureOpen(row: store.SessionRow, now: Date) {
+  ensureOpen(row: store.SessionRow, now: Date) {
     if (
       row.lifecycle === 'cancelled' ||
       row.lifecycle === 'completed' ||
@@ -433,7 +440,7 @@ export class SessionsService {
       );
   }
 
-  private ensureVersion(row: store.SessionRow, expected: number) {
+  ensureVersion(row: store.SessionRow, expected: number) {
     if (row.version !== expected)
       throw err(ErrorCode.CONFLICT, HttpStatus.CONFLICT, [
         { field: 'expectedVersion', constraints: ['stale'] },
@@ -628,7 +635,7 @@ export class SessionsService {
     return this.detailAfterWrite(sessionId, userId);
   }
 
-  private async detailAfterWrite(
+  async detailAfterWrite(
     sessionId: string,
     userId: string,
   ): Promise<SessionDto> {
@@ -641,7 +648,8 @@ export class SessionsService {
       if (!viewer) throw notFound();
       const groups = await store.listGroups(tx, sessionId);
       const assignments = await store.listAssignments(tx, sessionId);
-      return this.toDetail(row, viewer, groups, assignments);
+      const own = await participation.findOwn(tx, sessionId, userId);
+      return this.toDetail(row, viewer, groups, assignments, own);
     });
   }
 
@@ -732,6 +740,7 @@ export class SessionsService {
     viewer: Viewer,
     groups: store.GroupRow[],
     assignments: store.AssignmentRow[],
+    own: participation.ParticipationRow | null,
   ): SessionDto {
     const unassigned = row.confirmed - assignments.length;
     return Object.assign(this.toCard(row, viewer), {
@@ -775,6 +784,15 @@ export class SessionsService {
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
       publishedAt: iso(row.published_at),
+      ownParticipation: own
+        ? {
+            id: own.id,
+            status: own.status,
+            requestedAt: own.requested_at.toISOString(),
+            decidedAt: iso(own.decided_at),
+            assignment: slotView(own),
+          }
+        : null,
     });
   }
 }

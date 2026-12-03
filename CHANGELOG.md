@@ -2,6 +2,12 @@
 
 All notable changes to the Magic Session Planner API. Versions follow [Semantic Versioning](https://semver.org/) and are tagged `vX.Y.Z` on `main` (see the [Git workflow](https://github.com/alessandroferraridev/magic-session-planner-docs/blob/main/git-workflow.md)). API and app versions are independent.
 
+## [Unreleased]
+
+### Added
+
+- Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock.
+
 ## [0.1.0] - 2026-12-03
 
 First milestone release, covering roadmap steps 1-4. Delivered to **staging only**: production delivery stays disabled (`git.deploymentEnabled.main: false` in `vercel.json`) until the pilot.
