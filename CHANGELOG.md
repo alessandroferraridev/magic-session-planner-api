@@ -6,7 +6,8 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 
 ### Added
 
-- Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock.
+- Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock (#22).
+- In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention.
 
 ## [0.1.0] - 2026-12-03
 

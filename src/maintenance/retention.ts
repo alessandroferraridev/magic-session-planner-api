@@ -14,6 +14,8 @@ export const RETENTION = {
   throttleBucketMs: 1 * DAY,
   /** Terminal command receipts: 7-day logical replay, physical purge within 8 days. */
   commandReceiptMs: 8 * DAY,
+  /** In-app notifications: 90 days from creation. */
+  notificationMs: 90 * DAY,
 } as const;
 
 /** Rows deleted per table per run: bounded serverless-friendly batches. */
@@ -25,6 +27,7 @@ export interface RetentionResult {
   consumedRefreshTokens: number;
   throttleBuckets: number;
   commandOperations: number;
+  notifications: number;
 }
 
 async function deleteBatch(
@@ -94,6 +97,13 @@ export async function runRetention(
       'command_operations',
       'completed_at IS NOT NULL AND completed_at < $1',
       [ago(RETENTION.commandReceiptMs)],
+      batch,
+    ),
+    notifications: await deleteBatch(
+      tx,
+      'notifications',
+      'created_at < $1',
+      [ago(RETENTION.notificationMs)],
       batch,
     ),
   };

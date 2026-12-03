@@ -195,7 +195,27 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Joining (requests and approvals) closes at the start: `409 JOINING_CLOSED`. At most 50 pending requests per game (`409 REQUEST_LIMIT_REACHED`) and 20 active memberships per player. Games of a host whose account is not active answer `404`.
 - Locks: actor user, session, then memberships. Concurrent approvals of the last seat give it to exactly one player (HTTP E2E test). Participation changes do not advance the session `version`, which tracks the details a player saw; seats are always recounted under the lock.
 - Session detail includes `ownParticipation`: status and assignment of the viewer's own request or seat.
-- Still to come in step 5: notifications and snapshot, durable commands with `202` outcomes and push, blocking, immediate account deletion effects and automatic completion.
+- Still to come in step 5: durable commands with `202` outcomes and push, blocking, immediate account deletion effects and automatic completion.
+
+## Inbox and entry snapshot (roadmap step 5)
+
+Every participation change records an in-app notification for the affected users in the same transaction as the change, with a per-user monotonic revision (`user_sync_cursors`, locked after session and membership rows, in UUID order). The inbox is the authoritative record; push (next increment) will only deliver these entries faster.
+
+| Event                                    | Recipients                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| `request.received` / `request.withdrawn` | Host, when a player asks or withdraws                                           |
+| `request.approved` / `request.rejected`  | The player                                                                      |
+| `session.updated` / `session.cancelled`  | Pending and approved players when the host edits a published game or cancels it |
+
+Payloads carry a safe session projection (title, lifecycle, start, timezone, city, version, open seats) and the actor's display name; never the venue or the address (2 KiB cap).
+
+| Route                                     | Behavior                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/me/snapshot`                     | One repeatable-read snapshot: `serverTime`, watermark `W`, active hosted/requested/confirmed game cards and the 50 newest notifications at or below `W` with the unread count. Only once per launch, login or foreground return, or on explicit refresh; 6/min per user, 20/min per IP |
+| `GET /v1/me/notifications?before=&limit=` | Older pages on explicit scroll (cursor pagination, max 50)                                                                                                                                                                                                                             |
+| `PATCH /v1/me/notifications/:id`          | `{ read: true }`: synchronous acknowledgement that advances the recipient revision and returns the entry and unread count; it never creates another notification                                                                                                                       |
+
+Notifications are deleted 90 days after creation by the daily retention run.
 
 ## Discovery: nearby games (roadmap step 4)
 

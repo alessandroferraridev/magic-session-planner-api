@@ -7,6 +7,7 @@ import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 import { FormatsModule } from './formats/formats.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import {
   PlacesModule,
@@ -61,6 +62,7 @@ export class AppModule {
         PlacesModule.register(options.places),
         FormatsModule,
         SessionsModule,
+        NotificationsModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
         // Workflow queue/step routes (.well-known/workflow/v1), only when a
         // durable command is exposed. Tests run steps in-process instead.

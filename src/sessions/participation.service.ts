@@ -25,6 +25,7 @@ import {
   SessionsService,
   slotView,
 } from './sessions.service.js';
+import { emitSessionEvent } from './session-events.js';
 import { checkSlot, defaultSlot } from './slot-rules.js';
 
 /** data-and-api.md "Validation and admission limits". */
@@ -120,6 +121,14 @@ export class ParticipationService {
         preferences,
         now,
       );
+      await emitSessionEvent(
+        tx,
+        sessionId,
+        [row.host_id],
+        'request.received',
+        userId,
+        now,
+      );
     });
     return this.sessions.detailAfterWrite(sessionId, userId);
   }
@@ -185,6 +194,14 @@ export class ParticipationService {
         now,
       );
       await participation.setStatus(tx, own.id, 'withdrawn', userId, now);
+      await emitSessionEvent(
+        tx,
+        sessionId,
+        [row.host_id],
+        'request.withdrawn',
+        userId,
+        now,
+      );
     });
     return this.sessions.detailAfterWrite(sessionId, userId);
   }
@@ -221,6 +238,14 @@ export class ParticipationService {
       if (target.status !== 'pending') throw conflict('status', 'notPending');
       if (input.decision === 'reject') {
         await participation.setStatus(tx, target.id, 'rejected', userId, now);
+        await emitSessionEvent(
+          tx,
+          sessionId,
+          [target.user_id],
+          'request.rejected',
+          userId,
+          now,
+        );
         return;
       }
       const candidate = await authStore.findUser(tx, target.user_id);
@@ -230,6 +255,14 @@ export class ParticipationService {
         throw fail(ErrorCode.TABLE_FULL, HttpStatus.CONFLICT);
       await participation.setStatus(tx, target.id, 'approved', userId, now);
       await this.place(tx, sessionId, target, input.assignment ?? null);
+      await emitSessionEvent(
+        tx,
+        sessionId,
+        [target.user_id],
+        'request.approved',
+        userId,
+        now,
+      );
     });
     return this.result(sessionId, requestId, userId);
   }
