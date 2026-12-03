@@ -48,6 +48,8 @@ export const ErrorCode = {
   REQUEST_LIMIT_REACHED: 'REQUEST_LIMIT_REACHED',
   REQUEST_REJECTED: 'REQUEST_REJECTED',
   SLOT_UNAVAILABLE: 'SLOT_UNAVAILABLE',
+  OPERATION_SUPERSEDED: 'OPERATION_SUPERSEDED',
+  COMMAND_LIMIT_REACHED: 'COMMAND_LIMIT_REACHED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -152,6 +154,10 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   REQUEST_LIMIT_REACHED: 'This game has too many pending requests',
   REQUEST_REJECTED: 'The host declined your request for this game',
   SLOT_UNAVAILABLE: 'That group, team or role has no room',
+  OPERATION_SUPERSEDED:
+    'A later withdrawal replaced this request before it ran',
+  COMMAND_LIMIT_REACHED:
+    'You have too many actions in progress; wait for one to finish',
 };
 
 export function codeForStatus(status: number): ErrorCode {

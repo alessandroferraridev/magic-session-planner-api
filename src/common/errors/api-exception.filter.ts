@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { DomainError } from '../../commands/domain-error.js';
 import {
   ApiErrorDto,
   ApiException,
@@ -26,6 +27,7 @@ interface HttpLikeError {
 
 function statusOf(exception: unknown): number {
   if (exception instanceof HttpException) return exception.getStatus();
+  if (exception instanceof DomainError) return exception.status;
   const candidate = exception as HttpLikeError | null;
   const status = candidate?.status ?? candidate?.statusCode;
   if (
@@ -60,10 +62,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
         : 'unknown';
 
     let body: ApiErrorDto;
-    if (exception instanceof ApiException) {
+    if (exception instanceof ApiException || exception instanceof DomainError) {
       body = {
-        code: exception.code,
-        message: exception.message,
+        code: exception.code as ErrorCode,
+        message:
+          exception.message || defaultMessage(exception.code as ErrorCode),
         ...(exception.fieldErrors
           ? { fieldErrors: exception.fieldErrors }
           : {}),

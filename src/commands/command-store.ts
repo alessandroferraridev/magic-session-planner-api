@@ -33,6 +33,8 @@ export interface CommandOperation {
   acceptedAt: Date | null;
   executionDeadlineAt: Date;
   completedAt: Date | null;
+  targetId: string | null;
+  syncRevision: number | null;
 }
 
 interface Row {
@@ -51,6 +53,8 @@ interface Row {
   accepted_at: Date | null;
   execution_deadline_at: Date;
   completed_at: Date | null;
+  target_id: string | null;
+  sync_revision: string | null;
 }
 
 const toOperation = (r: Row): CommandOperation => ({
@@ -69,6 +73,11 @@ const toOperation = (r: Row): CommandOperation => ({
   acceptedAt: r.accepted_at ? new Date(r.accepted_at) : null,
   executionDeadlineAt: new Date(r.execution_deadline_at),
   completedAt: r.completed_at ? new Date(r.completed_at) : null,
+  targetId: r.target_id ?? null,
+  syncRevision:
+    r.sync_revision === null || r.sync_revision === undefined
+      ? null
+      : Number(r.sync_revision),
 });
 
 export const isTerminal = (status: CommandStatus): boolean =>
@@ -112,6 +121,7 @@ export async function prepare(
     payload: unknown;
     now: Date;
     deadlineMs?: number;
+    targetId?: string;
   },
 ): Promise<{ operation: CommandOperation; created: boolean }> {
   const deadline = new Date(
@@ -120,8 +130,8 @@ export async function prepare(
   const { rows } = await tx.query<Row>(
     `INSERT INTO command_operations
        (id, actor_key, idempotency_key, action, request_digest, status, input,
-        prepared_at, execution_deadline_at)
-     VALUES ($1, $2, $3, $4, $5, 'prepared', $6, $7, $8)
+        prepared_at, execution_deadline_at, target_id)
+     VALUES ($1, $2, $3, $4, $5, 'prepared', $6, $7, $8, $9)
      ON CONFLICT (actor_key, idempotency_key) DO NOTHING
      RETURNING *`,
     [
@@ -133,6 +143,7 @@ export async function prepare(
       JSON.stringify(input.payload),
       input.now,
       deadline,
+      input.targetId ?? null,
     ],
   );
   if (rows[0]) return { operation: toOperation(rows[0]), created: true };
@@ -173,7 +184,7 @@ export async function markAccepted(
 }
 
 /** Terminal transition; erases private input in the same statement. */
-async function complete(
+export async function complete(
   tx: Sql,
   id: string,
   status: (typeof TERMINAL_STATUSES)[number],

@@ -5,6 +5,9 @@ import request from 'supertest';
 import { startTestApp } from '../support/test-app.js';
 import { REMOTE_ENV_SECRETS, testConfig } from '../support/test-database.js';
 
+// Documentation exposure only: skip compiling the Workflow routes.
+const NO_WORKFLOW_RUNTIME = { workflowRuntime: false };
+
 const UNREACHABLE_DB = 'postgres://nobody:nothing@127.0.0.1:1/missing';
 
 type OpenApiDoc = {
@@ -22,6 +25,7 @@ describe.each([
   beforeAll(async () => {
     app = await startTestApp(
       testConfig(UNREACHABLE_DB, { APP_ENV: appEnv, ...extra }),
+      NO_WORKFLOW_RUNTIME,
     );
   });
 
@@ -66,6 +70,7 @@ describe('OpenAPI on a deployed function (VERCEL set)', () => {
     process.env.VERCEL = '1';
     app = await startTestApp(
       testConfig(UNREACHABLE_DB, { APP_ENV: 'staging', ...REMOTE_ENV_SECRETS }),
+      NO_WORKFLOW_RUNTIME,
     );
   });
 
@@ -100,6 +105,7 @@ describe('OpenAPI exposure in production', () => {
         APP_ENV: 'production',
         ...REMOTE_ENV_SECRETS,
       }),
+      NO_WORKFLOW_RUNTIME,
     );
   });
 

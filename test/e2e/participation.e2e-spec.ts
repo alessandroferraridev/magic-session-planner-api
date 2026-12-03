@@ -95,11 +95,13 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
     http()
       .post(`/v1/sessions/${id}/requests`)
       .set(user.auth)
+      .set('Idempotency-Key', uuidV7())
       .send({ expectedVersion: 2, ...body });
   const decide = (id: string, requestId: string, body: object) =>
     http()
       .patch(`/v1/sessions/${id}/requests/${requestId}`)
       .set(host.auth)
+      .set('Idempotency-Key', uuidV7())
       .send({ expectedVersion: 2, ...body });
   const withdraw = (user: TestUser, id: string) =>
     http().delete(`/v1/sessions/${id}/participation`).set(user.auth);
@@ -134,6 +136,7 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
     await pool.query('DELETE FROM sessions');
     await pool.query('DELETE FROM notifications');
     await pool.query('DELETE FROM user_sync_cursors');
+    await pool.query('DELETE FROM command_operations');
   });
 
   afterAll(async () => {
@@ -330,6 +333,13 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
       })
       .expect(201);
     await ask(alice, draft.body.id, { expectedVersion: 1 }).expect(404);
+    // Deciding on another host's draft does not reveal it.
+    await http()
+      .patch(`/v1/sessions/${draft.body.id}/requests/${randomUUID()}`)
+      .set(alice.auth)
+      .set('Idempotency-Key', uuidV7())
+      .send({ decision: 'reject', expectedVersion: 1 })
+      .expect(404);
     await participants(alice, draft.body.id).expect(404);
   });
 
@@ -549,11 +559,20 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
     });
     expect(typeof hostView.serverTime).toBe('string');
     const aliceView = (await snapshot(alice).expect(200)).body;
+    // Alice's own request outcome is her first sync revision.
     expect(aliceView).toMatchObject({
-      watermark: 0,
+      watermark: 1,
       hosted: [],
       requested: [{ id, viewerRole: 'requester' }],
       inbox: { items: [], unreadCount: 0 },
+      operations: [
+        {
+          action: 'session.request',
+          targetId: id,
+          status: 'succeeded',
+          syncRevision: 1,
+        },
+      ],
     });
 
     const requestId = (await participants(host, id).expect(200)).body
@@ -566,7 +585,7 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
       .expect(200);
     const approved = (await snapshot(alice).expect(200)).body;
     expect(approved).toMatchObject({
-      watermark: 2,
+      watermark: 3,
       requested: [],
       confirmed: [{ id, viewerRole: 'participant' }],
       inbox: { unreadCount: 2 },
@@ -577,8 +596,8 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
         n.revision,
       ]),
     ).toEqual([
-      ['session.updated', 2],
-      ['request.approved', 1],
+      ['session.updated', 3],
+      ['request.approved', 2],
     ]);
     expect(approved.inbox.items[0].session).toMatchObject({
       title: 'Commander night (moved)',

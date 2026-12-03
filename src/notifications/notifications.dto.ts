@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { OperationDto } from '../commands/operations.dto.js';
 import { SessionCardDto } from '../sessions/sessions.dto.js';
 import { NOTIFICATION_TYPES } from './notifications-store.js';
 
@@ -100,4 +101,10 @@ export class SnapshotDto {
     description: 'Up to 50 newest notifications',
   })
   inbox: InboxPageDto;
+  @ApiProperty({
+    type: [OperationDto],
+    description:
+      'Every unfinished command and up to 20 recent outcomes of your own commands',
+  })
+  operations: OperationDto[];
 }

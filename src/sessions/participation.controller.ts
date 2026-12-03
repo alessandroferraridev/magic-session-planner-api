@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Header,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -11,9 +12,12 @@ import {
   Patch,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiConflictResponse,
+  ApiHeader,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -21,7 +25,8 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { OperationDto } from '../commands/operations.dto.js';
 import {
   Authenticated,
   CurrentAuth,
@@ -40,6 +45,14 @@ import { SessionDto } from './sessions.dto.js';
 
 const ip = (req: Request) => req.ip ?? 'unknown';
 const uuid = () => new ParseUUIDPipe();
+const KEY_HEADER = {
+  name: 'Idempotency-Key',
+  required: true,
+  description:
+    'UUIDv7 generated once per user intent; retry an ambiguous attempt with the same key',
+};
+const PENDING =
+  'Durably accepted, outcome not committed within ten seconds. Never a confirmed seat: show In progress and read GET /v1/me/operations/:id only on explicit Check result or re-entry.';
 
 @ApiTags('participation')
 @Controller('sessions/:id')
@@ -55,7 +68,9 @@ export class ParticipationController {
     summary:
       'Ask for one seat in a published game that has not started. Retrying returns the existing pending or approved membership; a pending request never reserves a seat.',
   })
+  @ApiHeader(KEY_HEADER)
   @ApiOkResponse({ type: SessionDto })
+  @ApiAcceptedResponse({ type: OperationDto, description: PENDING })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiConflictResponse({
     type: ApiErrorDto,
@@ -63,13 +78,23 @@ export class ParticipationController {
       'TABLE_FULL, JOINING_CLOSED, SESSION_CLOSED, REQUEST_REJECTED, REQUEST_LIMIT_REACHED, MEMBERSHIP_LIMIT_REACHED, CONFLICT (stale expectedVersion or own game)',
   })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto })
-  request(
+  async request(
     @CurrentAuth() auth: AuthContext,
     @Param('id', uuid()) id: string,
+    @Headers('idempotency-key') key: string | undefined,
     @Body() body: RequestSeatDto,
     @Req() req: Request,
-  ): Promise<SessionDto> {
-    return this.participation.request(auth.userId, ip(req), id, body);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionDto | OperationDto> {
+    const reply = await this.participation.request(
+      auth.userId,
+      ip(req),
+      id,
+      key,
+      body,
+    );
+    res.status(reply.status);
+    return reply.body;
   }
 
   @Delete('participation')
@@ -118,7 +143,9 @@ export class ParticipationController {
     summary:
       'Host approves or rejects one pending request. Capacity is rechecked under the session lock; the approved player is placed in the given slot, their preference or the first free slot.',
   })
+  @ApiHeader(KEY_HEADER)
   @ApiOkResponse({ type: ParticipationResultDto })
+  @ApiAcceptedResponse({ type: OperationDto, description: PENDING })
   @ApiForbiddenResponse({ type: ApiErrorDto })
   @ApiNotFoundResponse({ type: ApiErrorDto })
   @ApiConflictResponse({
@@ -126,14 +153,25 @@ export class ParticipationController {
     description:
       'TABLE_FULL, SLOT_UNAVAILABLE, JOINING_CLOSED, SESSION_CLOSED, CONFLICT (stale version or request no longer pending)',
   })
-  decide(
+  async decide(
     @CurrentAuth() auth: AuthContext,
     @Param('id', uuid()) id: string,
     @Param('requestId', uuid()) requestId: string,
+    @Headers('idempotency-key') key: string | undefined,
     @Body() body: DecideRequestDto,
     @Req() req: Request,
-  ): Promise<ParticipationResultDto> {
-    return this.participation.decide(auth.userId, ip(req), id, requestId, body);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ParticipationResultDto | OperationDto> {
+    const reply = await this.participation.decide(
+      auth.userId,
+      ip(req),
+      id,
+      requestId,
+      key,
+      body,
+    );
+    res.status(reply.status);
+    return reply.body;
   }
 
   @Patch('participants/:participationId/assignment')

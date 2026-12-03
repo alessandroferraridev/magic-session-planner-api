@@ -7,6 +7,10 @@ import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { HealthModule } from './health/health.module.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 import { FormatsModule } from './formats/formats.module.js';
+import {
+  CommandsModule,
+  type CommandsOptions,
+} from './commands/commands.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import {
@@ -23,7 +27,11 @@ export interface AppModuleOptions {
   auth?: AuthModuleOptions;
   places?: PlacesModuleOptions;
   diagnostics?: DiagnosticsOptions;
-  /** Set false to omit WorkflowModule (tests drive steps in-process). */
+  commands?: CommandsOptions;
+  /**
+   * Workflow queue/step routes. Default: on, except APP_ENV=test where
+   * commands run in-process.
+   */
   workflowRuntime?: boolean;
 }
 
@@ -61,12 +69,13 @@ export class AppModule {
         AuthModule.register(options.auth),
         PlacesModule.register(options.places),
         FormatsModule,
+        CommandsModule.register(options.commands),
         SessionsModule,
         NotificationsModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
-        // Workflow queue/step routes (.well-known/workflow/v1), only when a
-        // durable command is exposed. Tests run steps in-process instead.
-        ...(probe && options.workflowRuntime !== false
+        // Workflow queue/step routes (.well-known/workflow/v1) for durable
+        // business commands. Tests run the same steps in-process instead.
+        ...((options.workflowRuntime ?? config.appEnv !== 'test')
           ? [WorkflowModule.forRoot()]
           : []),
       ],
