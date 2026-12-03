@@ -7,6 +7,7 @@ import { CreateFormatSuggestions1764979200000 } from './1764979200000-CreateForm
 import { CreateSessions1765065600000 } from './1765065600000-CreateSessions.js';
 import { DiscoveryIndexes1765152000000 } from './1765152000000-DiscoveryIndexes.js';
 import { ParticipationRequests1765238400000 } from './1765238400000-ParticipationRequests.js';
+import { NotificationsAndSync1765324800000 } from './1765324800000-NotificationsAndSync.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -23,4 +24,5 @@ export const migrations = [
   CreateSessions1765065600000,
   DiscoveryIndexes1765152000000,
   ParticipationRequests1765238400000,
+  NotificationsAndSync1765324800000,
 ];

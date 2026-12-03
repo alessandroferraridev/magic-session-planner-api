@@ -145,6 +145,21 @@ describe('auth and command retention (real PostgreSQL)', () => {
     await receipt(days(9), 'succeeded');
     await receipt(days(6), 'succeeded');
     await receipt(null, 'queued');
+    const recipient = randomUUID();
+    await pool.query(
+      `INSERT INTO users (id, created_at, updated_at, last_authenticated_at) VALUES ($1, $2, $2, $2)`,
+      [recipient, days(100)],
+    );
+    for (const [created, revision] of [
+      [days(91), 1],
+      [days(10), 2],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO notifications (recipient_id, event_id, revision, type, payload, created_at)
+         VALUES ($1, $2, $3, 'request.received', '{}', $4)`,
+        [recipient, randomUUID(), revision, created],
+      );
+    }
 
     const result = await tx((t) => runRetention(t, NOW));
     expect(result).toEqual({
@@ -153,6 +168,7 @@ describe('auth and command retention (real PostgreSQL)', () => {
       consumedRefreshTokens: 1,
       throttleBuckets: 1,
       commandOperations: 1,
+      notifications: 1,
     });
     // A second pass is a no-op.
     expect(

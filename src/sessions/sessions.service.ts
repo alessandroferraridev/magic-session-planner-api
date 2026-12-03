@@ -23,6 +23,7 @@ import {
 } from '../formats/selection/format-selection.js';
 import * as places from '../places/places-store.js';
 import * as participation from './participation-store.js';
+import { emitSessionEvent, memberIds } from './session-events.js';
 import * as store from './sessions-store.js';
 import type {
   CreateSessionRequestDto,
@@ -540,6 +541,15 @@ export class SessionsService {
         await store.withdrawHost(tx, sessionId, userId, now);
       if (hostParticipates && (!row.host_participates || format))
         await store.approveHost(tx, sessionId, userId, now);
+      if (row.lifecycle === 'published')
+        await emitSessionEvent(
+          tx,
+          sessionId,
+          await memberIds(tx, sessionId),
+          'session.updated',
+          userId,
+          now,
+        );
     });
     return this.detailAfterWrite(sessionId, userId);
   }
@@ -620,6 +630,14 @@ export class SessionsService {
           cancelled_at: now,
           completion_generation: row.completion_generation + 1,
         },
+        now,
+      );
+      await emitSessionEvent(
+        tx,
+        sessionId,
+        await memberIds(tx, sessionId),
+        'session.cancelled',
+        userId,
         now,
       );
     });

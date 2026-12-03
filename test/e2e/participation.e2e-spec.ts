@@ -132,6 +132,8 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
   beforeEach(async () => {
     await pool.query('DELETE FROM auth_throttle_buckets');
     await pool.query('DELETE FROM sessions');
+    await pool.query('DELETE FROM notifications');
+    await pool.query('DELETE FROM user_sync_cursors');
   });
 
   afterAll(async () => {
@@ -517,5 +519,157 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
     expect((await withdraw(alice, ended.id).expect(409)).body.code).toBe(
       'SESSION_CLOSED',
     );
+  });
+  const snapshot = (user: TestUser) =>
+    http().get('/v1/me/snapshot').set(user.auth);
+
+  it('records one inbox event per transition and serves a consistent snapshot', async () => {
+    const { id } = await game();
+    await ask(alice, id).expect(200);
+    const hostView = (await snapshot(host).expect(200)).body;
+    expect(hostView).toMatchObject({
+      userId: host.id,
+      watermark: 1,
+      hosted: [{ id, viewerRole: 'host' }],
+      requested: [],
+      confirmed: [],
+      inbox: {
+        unreadCount: 1,
+        nextCursor: null,
+        items: [
+          {
+            type: 'request.received',
+            revision: 1,
+            actorName: 'Alice',
+            readAt: null,
+            session: { id, title: 'Commander night', city: 'Milan' },
+          },
+        ],
+      },
+    });
+    expect(typeof hostView.serverTime).toBe('string');
+    const aliceView = (await snapshot(alice).expect(200)).body;
+    expect(aliceView).toMatchObject({
+      watermark: 0,
+      hosted: [],
+      requested: [{ id, viewerRole: 'requester' }],
+      inbox: { items: [], unreadCount: 0 },
+    });
+
+    const requestId = (await participants(host, id).expect(200)).body
+      .participants[0].id as string;
+    await decide(id, requestId, { decision: 'approve' }).expect(200);
+    await http()
+      .patch(`/v1/sessions/${id}`)
+      .set(host.auth)
+      .send({ expectedVersion: 2, title: 'Commander night (moved)' })
+      .expect(200);
+    const approved = (await snapshot(alice).expect(200)).body;
+    expect(approved).toMatchObject({
+      watermark: 2,
+      requested: [],
+      confirmed: [{ id, viewerRole: 'participant' }],
+      inbox: { unreadCount: 2 },
+    });
+    expect(
+      approved.inbox.items.map((n: { type: string; revision: number }) => [
+        n.type,
+        n.revision,
+      ]),
+    ).toEqual([
+      ['session.updated', 2],
+      ['request.approved', 1],
+    ]);
+    expect(approved.inbox.items[0].session).toMatchObject({
+      title: 'Commander night (moved)',
+      version: 3,
+      availableSeats: 2,
+    });
+
+    await withdraw(alice, id).expect(200);
+    await ask(bob, id, { expectedVersion: 3 }).expect(200);
+    await http()
+      .post(`/v1/sessions/${id}/cancel`)
+      .set(host.auth)
+      .send({})
+      .expect(200);
+    const bobView = (await snapshot(bob).expect(200)).body;
+    expect(bobView.requested).toEqual([]);
+    expect(bobView.inbox.items[0]).toMatchObject({
+      type: 'session.cancelled',
+      actorName: 'Host',
+      session: { id, lifecycle: 'cancelled' },
+    });
+    const hostInbox = (await snapshot(host).expect(200)).body.inbox;
+    expect(hostInbox.items.map((n: { type: string }) => n.type)).toEqual([
+      'request.received',
+      'request.withdrawn',
+      'request.received',
+    ]);
+    // Inbox payloads never carry the venue or the address.
+    expect(JSON.stringify([bobView, hostInbox])).not.toMatch(
+      /Via Roma|Corner Game Store|45.47/,
+    );
+  });
+
+  it('acknowledges reads without new notifications and pages the inbox', async () => {
+    const { id } = await game();
+    await ask(alice, id).expect(200);
+    await withdraw(alice, id).expect(200);
+    await ask(alice, id).expect(200);
+    const page1 = await http()
+      .get('/v1/me/notifications?limit=2')
+      .set(host.auth)
+      .expect(200);
+    expect(page1.body.items).toHaveLength(2);
+    expect(page1.body.unreadCount).toBe(3);
+    const page2 = await http()
+      .get(`/v1/me/notifications?limit=2&before=${page1.body.nextCursor}`)
+      .set(host.auth)
+      .expect(200);
+    expect(page2.body).toMatchObject({ nextCursor: null });
+    expect(page2.body.items).toHaveLength(1);
+    await http()
+      .get('/v1/me/notifications?before=nonsense')
+      .set(host.auth)
+      .expect(400);
+
+    const target = page1.body.items[0] as { id: string; revision: number };
+    const read = await http()
+      .patch(`/v1/me/notifications/${target.id}`)
+      .set(host.auth)
+      .send({ read: true })
+      .expect(200);
+    expect(read.body).toMatchObject({
+      unreadCount: 2,
+      notification: { id: target.id, revision: 4 },
+    });
+    expect(read.body.notification.readAt).not.toBeNull();
+    // Repeating it changes nothing and creates no new entry.
+    const again = await http()
+      .patch(`/v1/me/notifications/${target.id}`)
+      .set(host.auth)
+      .send({ read: true })
+      .expect(200);
+    expect(again.body.notification.revision).toBe(4);
+    const after = (await snapshot(host).expect(200)).body;
+    expect(after).toMatchObject({ watermark: 4, inbox: { unreadCount: 2 } });
+    expect(after.inbox.items).toHaveLength(3);
+    await http()
+      .patch(`/v1/me/notifications/${target.id}`)
+      .set(alice.auth)
+      .send({ read: true })
+      .expect(404);
+    await http()
+      .patch(`/v1/me/notifications/${target.id}`)
+      .set(host.auth)
+      .send({ read: false })
+      .expect(400);
+  });
+
+  it('limits snapshots to six per minute per user', async () => {
+    for (let i = 0; i < 6; i++) await snapshot(carol).expect(200);
+    const limited = await snapshot(carol).expect(429);
+    expect(limited.headers['retry-after']).toBeDefined();
   });
 });
