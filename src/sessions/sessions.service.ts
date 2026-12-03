@@ -24,6 +24,8 @@ import {
 import * as places from '../places/places-store.js';
 import * as participation from './participation-store.js';
 import { emitSessionEvent, memberIds } from './session-events.js';
+import * as rules from './session-rules.js';
+import { SESSION_LIMITS } from './session-rules.js';
 import * as store from './sessions-store.js';
 import type {
   CreateSessionRequestDto,
@@ -38,14 +40,7 @@ import type {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** data-and-api.md "Validation and admission limits". */
-export const SESSION_LIMITS = {
-  drafts: 10,
-  published: 5,
-  activeMemberships: 20,
-  startHorizonMs: 90 * DAY,
-  maxDurationMs: 24 * HOUR,
-} as const;
+export { SESSION_LIMITS };
 
 export const SESSION_THROTTLES = {
   createUser: { limit: 5, windowMs: HOUR },
@@ -401,51 +396,24 @@ export class SessionsService {
     return this.detailAfterWrite(id, userId);
   }
 
-  async checkMembershipCap(tx: Sql, userId: string, now: Date) {
-    if (
-      (await store.countActiveMemberships(tx, userId, now)) >=
-      SESSION_LIMITS.activeMemberships
-    )
-      throw new ApiException(
-        ErrorCode.MEMBERSHIP_LIMIT_REACHED,
-        HttpStatus.CONFLICT,
-        'You have reached the maximum number of active games',
-      );
+  checkMembershipCap(tx: Sql, userId: string, now: Date) {
+    return rules.checkMembershipCap(tx, userId, now);
   }
 
   /**
    * Loads a session for a host-only mutation under the session lock: hides
    * drafts of others, forbids visible sessions of others.
    */
-  async lockOwned(tx: Sql, userId: string, sessionId: string) {
-    if (!(await store.lockSession(tx, sessionId))) throw notFound();
-    const row = (await store.findSession(tx, sessionId)) as store.SessionRow;
-    if (row.host_id !== userId) {
-      throw row.lifecycle === 'published'
-        ? err(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN)
-        : notFound();
-    }
-    return row;
+  lockOwned(tx: Sql, userId: string, sessionId: string) {
+    return rules.lockOwned(tx, userId, sessionId);
   }
 
   ensureOpen(row: store.SessionRow, now: Date) {
-    if (
-      row.lifecycle === 'cancelled' ||
-      row.lifecycle === 'completed' ||
-      row.ends_at.getTime() <= now.getTime()
-    )
-      throw new ApiException(
-        ErrorCode.SESSION_CLOSED,
-        HttpStatus.CONFLICT,
-        'This session can no longer be changed',
-      );
+    rules.ensureOpen(row, now);
   }
 
   ensureVersion(row: store.SessionRow, expected: number) {
-    if (row.version !== expected)
-      throw err(ErrorCode.CONFLICT, HttpStatus.CONFLICT, [
-        { field: 'expectedVersion', constraints: ['stale'] },
-      ]);
+    rules.ensureVersion(row, expected);
   }
 
   async update(

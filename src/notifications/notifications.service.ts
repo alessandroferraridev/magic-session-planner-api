@@ -5,6 +5,8 @@ import { AuthKeysService } from '../auth/auth-keys.service.js';
 import { rateLimited } from '../auth/auth-proofs.service.js';
 import { hit, type ThrottleRule } from '../auth/throttle.js';
 import type { Sql } from '../commands/command-store.js';
+import { listForActor } from '../commands/user-command-execution.js';
+import { UserCommandsService } from '../commands/user-commands.service.js';
 import { typeormTransactionRunner } from '../commands/typeorm-transaction.js';
 import {
   ApiException,
@@ -58,6 +60,7 @@ export class NotificationsService {
   constructor(
     private readonly database: DatabaseConnection,
     private readonly keys: AuthKeysService,
+    private readonly commands: UserCommandsService,
     @Inject(AUTH_CLOCK) private readonly clock: () => Date,
   ) {}
 
@@ -103,6 +106,9 @@ export class NotificationsService {
         hosted: hosted.map((r) => sessionCard(r, 'host')),
         requested: requested.map((r) => sessionCard(r, 'requester')),
         confirmed: confirmed.map((r) => sessionCard(r, 'participant')),
+        operations: (await listForActor(tx, userId, watermark)).map((op) =>
+          this.commands.toDto(op),
+        ),
         inbox: await this.page(
           tx,
           userId,

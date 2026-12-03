@@ -1,10 +1,12 @@
 /**
  * Durable execution boundary. The production implementation starts a Vercel
- * Workflow run; tests substitute an in-process runner over the same steps.
+ * Workflow run; tests and the device E2E server run the same steps in-process.
  */
+export type CommandWorkflow = 'probe' | 'participation';
+
 export interface CommandStarter {
   /** Durably starts execution of one operation and returns its run ID. */
-  start(operationId: string): Promise<string>;
+  start(operationId: string, workflow?: CommandWorkflow): Promise<string>;
   /** Waits up to `timeoutMs` for the run to settle; never polls the database. */
   waitForSettlement(
     runId: string,
@@ -20,13 +22,19 @@ export const COMMAND_WAIT_MS = Symbol('COMMAND_WAIT_MS');
 export const DEFAULT_WAIT_MS = 10_000;
 
 export class WorkflowCommandStarter implements CommandStarter {
-  async start(operationId: string): Promise<string> {
-    const [{ start }, { commandProbeWorkflow }] = await Promise.all([
-      import('workflow/api'),
-      import('../workflows/command-probe.workflow.js'),
-    ]);
-    const run = await start(commandProbeWorkflow, [operationId]);
-    return run.runId;
+  async start(
+    operationId: string,
+    workflow: CommandWorkflow = 'probe',
+  ): Promise<string> {
+    const { start } = await import('workflow/api');
+    if (workflow === 'participation') {
+      const { participationCommandWorkflow } =
+        await import('../workflows/participation-command.workflow.js');
+      return (await start(participationCommandWorkflow, [operationId])).runId;
+    }
+    const { commandProbeWorkflow } =
+      await import('../workflows/command-probe.workflow.js');
+    return (await start(commandProbeWorkflow, [operationId])).runId;
   }
 
   async waitForSettlement(
