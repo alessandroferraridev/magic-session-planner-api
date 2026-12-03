@@ -1,0 +1,74 @@
+import { DynamicModule, Global, Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { LoggerModule } from 'nestjs-pino';
+import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
+import { buildLoggerParams } from './common/logging/logger-options.js';
+import { APP_CONFIG, type AppConfig } from './config/app-config.js';
+import { HealthModule } from './health/health.module.js';
+import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
+import { FormatsModule } from './formats/formats.module.js';
+import { SessionsModule } from './sessions/sessions.module.js';
+import {
+  PlacesModule,
+  type PlacesModuleOptions,
+} from './places/places.module.js';
+import { WorkflowModule } from '@workflow/nest';
+import {
+  DiagnosticsModule,
+  type DiagnosticsOptions,
+} from './diagnostics/diagnostics.module.js';
+
+export interface AppModuleOptions {
+  auth?: AuthModuleOptions;
+  places?: PlacesModuleOptions;
+  diagnostics?: DiagnosticsOptions;
+  /** Set false to omit WorkflowModule (tests drive steps in-process). */
+  workflowRuntime?: boolean;
+}
+
+@Global()
+@Module({})
+class AppConfigModule {
+  static register(config: AppConfig): DynamicModule {
+    return {
+      module: AppConfigModule,
+      providers: [{ provide: APP_CONFIG, useValue: config }],
+      exports: [APP_CONFIG],
+    };
+  }
+}
+
+/**
+ * Root module. Configuration is validated before the module is built and
+ * passed in explicitly, so tests can compose the application with their own
+ * isolated settings. Feature modules (auth, sessions, ...) are added in later
+ * roadmap steps.
+ */
+@Module({})
+export class AppModule {
+  static register(
+    config: AppConfig,
+    options: AppModuleOptions = {},
+  ): DynamicModule {
+    const probe = config.commands.probeEnabled;
+    return {
+      module: AppModule,
+      imports: [
+        AppConfigModule.register(config),
+        LoggerModule.forRoot(buildLoggerParams(config)),
+        HealthModule,
+        AuthModule.register(options.auth),
+        PlacesModule.register(options.places),
+        FormatsModule,
+        SessionsModule,
+        ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
+        // Workflow queue/step routes (.well-known/workflow/v1), only when a
+        // durable command is exposed. Tests run steps in-process instead.
+        ...(probe && options.workflowRuntime !== false
+          ? [WorkflowModule.forRoot()]
+          : []),
+      ],
+      providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
+    };
+  }
+}

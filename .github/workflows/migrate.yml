@@ -1,0 +1,44 @@
+name: Migrate database
+
+# Controlled release step: applies TypeORM migrations to a deployed
+# environment's Neon database over the direct (non-pooled) connection.
+# Run it manually after merging migrations, before relying on the new code.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Migrate ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    env:
+      APP_ENV: ${{ inputs.environment }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+      DATABASE_SSL: 'true'
+      DATABASE_POOL_MAX: '1'
+      DATABASE_CONNECT_TIMEOUT_MS: '15000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run migration:run
+      - run: npm run migration:show
+      - run: echo "Migrated **${{ inputs.environment }}** at \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

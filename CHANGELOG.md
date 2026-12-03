@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to the Magic Session Planner API. Versions follow [Semantic Versioning](https://semver.org/) and are tagged `vX.Y.Z` on `main` (see the [Git workflow](https://github.com/alessandroferraridev/magic-session-planner-docs/blob/main/git-workflow.md)). API and app versions are independent.
+
+## [0.1.0] - 2026-12-03
+
+First milestone release, covering roadmap steps 1-4. Delivered to **staging only**: production delivery stays disabled (`git.deploymentEnabled.main: false` in `vercel.json`) until the pilot.
+
+Compatible app: `v0.1.0` (`/v1` contract as exported by this version's OpenAPI document).
+
+### Added
+
+- NestJS API with PostGIS readiness, OpenAPI export and unit, integration and HTTP E2E suites; Vercel and Neon staging and production environments; manual database migrations (#5, #6, #10).
+- Versioned format catalogue with contract checks and client metadata; durable command prototype on Vercel Workflow (#7, #9).
+- Google sign-in with application sessions, refresh rotation, profiles and 18+ onboarding; identity linking and unlinking; Apple flows prepared and disabled (#11, #12, #14).
+- Daily bounded retention for auth data and command receipts (#13).
+- Device E2E server with a controlled issuer, for app device tests (#15).
+- Canonical cities, owner-only venues and address lookup through Geoapify (#16).
+- Format catalogue API, typed `formatSelection` validation and format suggestions (#17).
+- Hosted sessions: drafts, publication, host seat toggle, cancellation and protected location (#18).
+- Nearby discovery: city-level search from the current position with format, intent, language, seat and date filters (#19).
