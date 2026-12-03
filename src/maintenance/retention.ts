@@ -1,4 +1,5 @@
 import type { Sql } from '../commands/command-store.js';
+import { completeOverdue } from '../sessions/session-completion.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -34,6 +35,7 @@ export interface RetentionResult {
   notifications: number;
   pushDevices: number;
   pushDeliveries: number;
+  completedSessions: number;
 }
 
 async function deleteBatch(
@@ -126,5 +128,7 @@ export async function runRetention(
       [ago(RETENTION.pushDeliveryMs)],
       batch,
     ),
+    // Safety net for lost completion schedules (games ended over an hour ago).
+    completedSessions: await completeOverdue(tx, now, batch),
   };
 }

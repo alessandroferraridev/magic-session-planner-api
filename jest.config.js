@@ -58,7 +58,7 @@ export default {
       { branches: 90, statements: 90 },
     // Seat capacity, membership transitions, slots, sync revisions and durable
     // business commands (step 5).
-    './src/{sessions/participation-core,sessions/participation-store,sessions/slot-rules,sessions/session-rules,notifications/notifications-store,commands/user-command-execution,push/push-delivery,push/push-store,push/push-messages}.ts':
+    './src/{sessions/participation-core,sessions/participation-store,sessions/slot-rules,sessions/session-rules,notifications/notifications-store,commands/user-command-execution,push/push-delivery,push/push-store,push/push-messages,sessions/session-completion}.ts':
       { branches: 90, statements: 90 },
     // Exact-location privacy and geocoding admission (roadmap step 3).
     './src/{places/geocoder,places/places.service,places/places-store,common/validation/text-rules,common/validation/public-text-filter,formats/selection/format-selection,formats/formats.service,sessions/sessions.service,sessions/sessions-store,discovery/discovery.service,discovery/discovery-store}.ts':

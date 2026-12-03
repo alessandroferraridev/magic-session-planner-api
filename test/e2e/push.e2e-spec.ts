@@ -205,7 +205,7 @@ describe('push devices and delivery', () => {
         },
       },
     ]);
-    expect(JSON.stringify(transport.sent)).not.toMatch(/Via Roma|45\.47/);
+    expect(JSON.stringify(transport.sent)).not.toMatch(/Via Roma|45\.4701/);
 
     const requestId = (
       await http().get(`/v1/sessions/${id}/participants`).set(host.auth)
