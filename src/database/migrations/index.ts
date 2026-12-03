@@ -5,6 +5,7 @@ import { AuthLinkingAndApple1764806400000 } from './1764806400000-AuthLinkingAnd
 import { CreatePlaces1764892800000 } from './1764892800000-CreatePlaces.js';
 import { CreateFormatSuggestions1764979200000 } from './1764979200000-CreateFormatSuggestions.js';
 import { CreateSessions1765065600000 } from './1765065600000-CreateSessions.js';
+import { DiscoveryIndexes1765152000000 } from './1765152000000-DiscoveryIndexes.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -19,4 +20,5 @@ export const migrations = [
   CreatePlaces1764892800000,
   CreateFormatSuggestions1764979200000,
   CreateSessions1765065600000,
+  DiscoveryIndexes1765152000000,
 ];

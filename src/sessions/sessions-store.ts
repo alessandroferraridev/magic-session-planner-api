@@ -63,7 +63,7 @@ export interface AssignmentRow {
   role: string | null;
 }
 
-const SESSION_SELECT = `
+export const SESSION_SELECT = `
   SELECT s.*, u.display_name AS host_display_name,
          c.name AS city_name, c.country_code,
          f.selection AS format_selection, f.format_code, f.base_code,

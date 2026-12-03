@@ -62,7 +62,7 @@ const KEY_SHAPE =
 const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 
 type ValidFormat = Extract<SelectionResult, { ok: true }>;
-type Viewer = SessionCardDto['viewerRole'];
+export type Viewer = SessionCardDto['viewerRole'];
 
 const MESSAGES = {
   [ErrorCode.VALIDATION_FAILED]: 'Request validation failed',
@@ -197,6 +197,49 @@ function checkSchedule(startsAt: Date, endsAt: Date, now: Date) {
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+/** City-level card shared by lists and discovery: never venue or address. */
+export function sessionCard(
+  row: store.SessionRow,
+  viewer: Viewer,
+): SessionCardDto {
+  const selection = row.format_selection;
+  const commander = selection.settings.commander as
+    { targetBracket?: number } | undefined;
+  return {
+    id: row.id,
+    title: row.title,
+    lifecycle: row.lifecycle,
+    startsAt: row.starts_at.toISOString(),
+    endsAt: row.ends_at.toISOString(),
+    timezone: row.timezone,
+    city:
+      row.city_id && row.city_name && row.country_code
+        ? {
+            id: row.city_id,
+            name: row.city_name,
+            countryCode: row.country_code,
+          }
+        : null,
+    capacity: row.capacity,
+    confirmedPlayers: row.confirmed,
+    availableSeats: Math.max(0, row.capacity - row.confirmed),
+    hostParticipates: row.host_participates,
+    format: {
+      formatCode: selection.formatCode,
+      profileCode: selection.profileCode,
+      formatRevision: selection.formatRevision,
+      baseCode: row.base_code,
+      modifierCodes: row.modifier_codes,
+      families: row.families,
+      medium: selection.medium,
+      playIntent: selection.playIntent,
+      customLabel: row.custom_label,
+      targetBracket: commander?.targetBracket ?? null,
+    },
+    viewerRole: viewer,
+  };
+}
 
 /** Hosted sessions: drafts, publication, edits, cancellation and reads. */
 @Injectable()
@@ -681,42 +724,7 @@ export class SessionsService {
   }
 
   private toCard(row: store.SessionRow, viewer: Viewer): SessionCardDto {
-    const selection = row.format_selection;
-    const commander = selection.settings.commander as
-      { targetBracket?: number } | undefined;
-    return {
-      id: row.id,
-      title: row.title,
-      lifecycle: row.lifecycle,
-      startsAt: row.starts_at.toISOString(),
-      endsAt: row.ends_at.toISOString(),
-      timezone: row.timezone,
-      city:
-        row.city_id && row.city_name && row.country_code
-          ? {
-              id: row.city_id,
-              name: row.city_name,
-              countryCode: row.country_code,
-            }
-          : null,
-      capacity: row.capacity,
-      confirmedPlayers: row.confirmed,
-      availableSeats: Math.max(0, row.capacity - row.confirmed),
-      hostParticipates: row.host_participates,
-      format: {
-        formatCode: selection.formatCode,
-        profileCode: selection.profileCode,
-        formatRevision: selection.formatRevision,
-        baseCode: row.base_code,
-        modifierCodes: row.modifier_codes,
-        families: row.families,
-        medium: selection.medium,
-        playIntent: selection.playIntent,
-        customLabel: row.custom_label,
-        targetBracket: commander?.targetBracket ?? null,
-      },
-      viewerRole: viewer,
-    };
+    return sessionCard(row, viewer);
   }
 
   private toDetail(
