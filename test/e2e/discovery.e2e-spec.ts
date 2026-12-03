@@ -250,10 +250,17 @@ describe('discovery: nearby city-level search from the current position', () => 
       'longitude',
       'distance',
       'address',
-      '45.47',
-      '9.18',
     ])
       expect(raw).not.toContain(leak);
+    // Venue coordinates as numbers anywhere in the payload (a substring check
+    // would also match timestamps such as "…:59.187Z").
+    const numbers: number[] = [];
+    JSON.stringify(res.body, (_key, value: unknown) => {
+      if (typeof value === 'number') numbers.push(value);
+      return value;
+    });
+    for (const coordinate of [45.47, 9.18])
+      expect(numbers.some((n) => Math.abs(n - coordinate) < 0.01)).toBe(false);
   });
 
   it('marks the caller own games as host', async () => {
