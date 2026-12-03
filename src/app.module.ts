@@ -11,6 +11,7 @@ import {
   CommandsModule,
   type CommandsOptions,
 } from './commands/commands.module.js';
+import { AccountModule } from './account/account.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PushModule, type PushOptions } from './push/push.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
@@ -75,6 +76,7 @@ export class AppModule {
         PushModule.register(options.push),
         SessionsModule,
         NotificationsModule,
+        AccountModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),
         // Workflow queue/step routes (.well-known/workflow/v1) for durable
         // business commands. Tests run the same steps in-process instead.

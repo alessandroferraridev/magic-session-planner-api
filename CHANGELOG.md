@@ -11,7 +11,8 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 - Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user (#24).
 - Push notifications through Expo: `PUT`/`DELETE /me/push-devices/:installationId`, associations bound to the auth session, bounded delivery workflow with retries and receipt checks, data-only command outcomes, 90-day device and 7-day diagnostics retention (#25).
 - Automatic game completion: a completion workflow per publish or end-time change, guarded by the completion generation, plus a daily batch for overdue games (#26).
-- User blocks: `GET`/`PUT`/`DELETE /me/blocks`, immediate effects in shared active games, join/approval guards (`PARTICIPATION_UNAVAILABLE`), generic `membership.ended` notification; discovery, detail and location hide games of blocked or unavailable hosts.
+- User blocks: `GET`/`PUT`/`DELETE /me/blocks`, immediate effects in shared active games, join/approval guards (`PARTICIPATION_UNAVAILABLE`), generic `membership.ended` notification; discovery, detail and location hide games of blocked or unavailable hosts (#27).
+- Account deletion: `POST /me/deletion/:provider/start` and `DELETE /me` with a fresh proof; immediate effects (access and push revoked, hosted games cancelled, seats released, queued commands superseded) in one transaction, `deletion_requests` ledger, immediate purge resumed by the daily run.
 
 ### Changed
 

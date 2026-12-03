@@ -196,7 +196,6 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Joining (requests and approvals) closes at the start: `409 JOINING_CLOSED`. At most 50 pending requests per game (`409 REQUEST_LIMIT_REACHED`) and 20 active memberships per player. Games of a host whose account is not active answer `404`.
 - Locks: actor user, session, then memberships. Concurrent approvals of the last seat give it to exactly one player (HTTP E2E test). Participation changes do not advance the session `version`, which tracks the details a player saw; seats are always recounted under the lock.
 - Session detail includes `ownParticipation`: status and assignment of the viewer's own request or seat.
-- Still to come in step 5: immediate account deletion effects.
 
 ### Durable participation commands
 
@@ -228,6 +227,15 @@ Payloads carry a safe session projection (title, lifecycle, start, timezone, cit
 | `PATCH /v1/me/notifications/:id`          | `{ read: true }`: synchronous acknowledgement that advances the recipient revision and returns the entry and unread count; it never creates another notification                                                                                                                       |
 
 Notifications are deleted 90 days after creation by the daily retention run.
+
+## Account deletion (roadmap step 5)
+
+| Route                                  | Behavior                                                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `POST /v1/me/deletion/:provider/start` | Single-use transaction (PKCE, nonce) for proving a linked provider                                        |
+| `DELETE /v1/me`                        | With a proof of that provider issued within five minutes: deletes the account (`200`, ledger `requestId`) |
+
+The effects commit in one transaction under the user's lock: the account becomes unavailable, every application session and push association is revoked, queued commands are superseded, draft and published games you host are cancelled (`HOST_UNAVAILABLE`, members notified) and your pending/approved seats elsewhere are released (the host sees a withdrawal without your name). Stored Apple grants are queued for revocation, and a `deletion_requests` ledger row records the request. The account row is then purged right away (cascading to identities, games, venues, memberships, notifications, blocks and devices); if that step fails, the daily maintenance run resumes it (`purgedAccounts`). The ledger row has no foreign key and outlives the account.
 
 ## Blocking (roadmap step 5)
 

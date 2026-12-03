@@ -1,4 +1,5 @@
 import type { Sql } from '../commands/command-store.js';
+import { purgePendingDeletions } from '../account/account-deletion.js';
 import { completeOverdue } from '../sessions/session-completion.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -36,6 +37,7 @@ export interface RetentionResult {
   pushDevices: number;
   pushDeliveries: number;
   completedSessions: number;
+  purgedAccounts: number;
 }
 
 async function deleteBatch(
@@ -130,5 +132,7 @@ export async function runRetention(
     ),
     // Safety net for lost completion schedules (games ended over an hour ago).
     completedSessions: await completeOverdue(tx, now, batch),
+    // Resumes account purges whose immediate attempt failed.
+    purgedAccounts: await purgePendingDeletions(tx, now, Math.min(batch, 100)),
   };
 }
