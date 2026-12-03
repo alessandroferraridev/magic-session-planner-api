@@ -11,6 +11,7 @@ import { NotificationsAndSync1765324800000 } from './1765324800000-Notifications
 import { UserCommands1765411200000 } from './1765411200000-UserCommands.js';
 import { PushDelivery1765497600000 } from './1765497600000-PushDelivery.js';
 import { UserBlocks1765584000000 } from './1765584000000-UserBlocks.js';
+import { AccountDeletion1765670400000 } from './1765670400000-AccountDeletion.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -31,4 +32,5 @@ export const migrations = [
   UserCommands1765411200000,
   PushDelivery1765497600000,
   UserBlocks1765584000000,
+  AccountDeletion1765670400000,
 ];

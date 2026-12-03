@@ -28,7 +28,8 @@ export function requiredProofs(
   action: store.TransactionAction,
   provider: IdentityProviderId,
 ): IdentityProviderId[] {
-  if (action === 'sign-in') return [provider];
+  // Sign-in and deletion prove the named provider itself.
+  if (action === 'sign-in' || action === 'delete') return [provider];
   if (action === 'link') return [otherProvider(provider), provider];
   return [otherProvider(provider)];
 }

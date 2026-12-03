@@ -26,7 +26,7 @@ export interface AuthTransactionRow {
   completion_expires_at: Date | null;
 }
 
-export type TransactionAction = 'sign-in' | 'link' | 'unlink';
+export type TransactionAction = 'sign-in' | 'link' | 'unlink' | 'delete';
 
 export interface UserRow {
   id: string;

@@ -57,6 +57,7 @@ export class AuthModule {
         AuthProvidersService,
         AuthKeysService,
         AuthProofsService,
+        AuthService,
         AccessTokenGuard,
         AUTH_CLOCK,
       ],
