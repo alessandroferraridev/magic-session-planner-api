@@ -228,6 +228,23 @@ export class SessionGroupDto {
   readiness: string;
 }
 
+export class SlotViewDto {
+  @ApiProperty() groupIndex: number;
+  @ApiProperty({ type: Number, nullable: true }) teamIndex: number | null;
+  @ApiProperty({ type: String, nullable: true }) role: string | null;
+}
+
+export class OwnParticipationDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id: string;
+  @ApiProperty({ enum: ['pending', 'approved', 'rejected', 'withdrawn'] })
+  status: string;
+  @ApiProperty({ type: String, format: 'date-time' }) requestedAt: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  decidedAt: string | null;
+  @ApiProperty({ type: SlotViewDto, nullable: true })
+  assignment: SlotViewDto | null;
+}
+
 export class SessionCardDto {
   @ApiProperty({ type: String, format: 'uuid' }) id: string;
   @ApiProperty() title: string;
@@ -276,6 +293,13 @@ export class SessionDto extends SessionCardDto {
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   publishedAt: string | null;
+  @ApiProperty({
+    type: OwnParticipationDto,
+    nullable: true,
+    description:
+      'The viewer\x27s own seat request in this game, if any (the host\x27s own seat included)',
+  })
+  ownParticipation: OwnParticipationDto | null;
 }
 
 export class SessionListDto {
