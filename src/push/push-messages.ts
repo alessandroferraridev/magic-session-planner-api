@@ -58,6 +58,10 @@ const TEXT: Record<
     'request.withdrawn': (t, a) => ['A player left', `${a} left ${t}`],
     'session.updated': (t) => ['Game updated', `${t} has changed`],
     'session.cancelled': (t) => ['Game cancelled', `${t} was cancelled`],
+    'membership.ended': (t) => [
+      'Seat no longer available',
+      `You are no longer taking part in ${t}`,
+    ],
   },
   it: {
     'request.received': (t, a) => [
@@ -75,6 +79,10 @@ const TEXT: Record<
     ],
     'session.updated': (t) => ['Partita aggiornata', `${t} è cambiata`],
     'session.cancelled': (t) => ['Partita annullata', `${t} è stata annullata`],
+    'membership.ended': (t) => [
+      'Posto non più disponibile',
+      `Non partecipi più a ${t}`,
+    ],
   },
 };
 

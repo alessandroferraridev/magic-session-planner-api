@@ -10,6 +10,7 @@ import { ParticipationRequests1765238400000 } from './1765238400000-Participatio
 import { NotificationsAndSync1765324800000 } from './1765324800000-NotificationsAndSync.js';
 import { UserCommands1765411200000 } from './1765411200000-UserCommands.js';
 import { PushDelivery1765497600000 } from './1765497600000-PushDelivery.js';
+import { UserBlocks1765584000000 } from './1765584000000-UserBlocks.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -29,4 +30,5 @@ export const migrations = [
   NotificationsAndSync1765324800000,
   UserCommands1765411200000,
   PushDelivery1765497600000,
+  UserBlocks1765584000000,
 ];

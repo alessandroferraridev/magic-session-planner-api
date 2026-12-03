@@ -10,7 +10,8 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 - In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention (#23).
 - Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user (#24).
 - Push notifications through Expo: `PUT`/`DELETE /me/push-devices/:installationId`, associations bound to the auth session, bounded delivery workflow with retries and receipt checks, data-only command outcomes, 90-day device and 7-day diagnostics retention (#25).
-- Automatic game completion: a completion workflow per publish or end-time change, guarded by the completion generation, plus a daily batch for overdue games.
+- Automatic game completion: a completion workflow per publish or end-time change, guarded by the completion generation, plus a daily batch for overdue games (#26).
+- User blocks: `GET`/`PUT`/`DELETE /me/blocks`, immediate effects in shared active games, join/approval guards (`PARTICIPATION_UNAVAILABLE`), generic `membership.ended` notification; discovery, detail and location hide games of blocked or unavailable hosts.
 
 ### Changed
 
