@@ -41,6 +41,8 @@ export const ErrorCode = {
   FORMAT_PROFILE_CHANGED: 'FORMAT_PROFILE_CHANGED',
   UNSUPPORTED_FORMAT_SCHEMA: 'UNSUPPORTED_FORMAT_SCHEMA',
   TABLE_FULL: 'TABLE_FULL',
+  PARTICIPATION_UNAVAILABLE: 'PARTICIPATION_UNAVAILABLE',
+  BLOCK_LIMIT_REACHED: 'BLOCK_LIMIT_REACHED',
   DRAFT_LIMIT_REACHED: 'DRAFT_LIMIT_REACHED',
   PUBLISHED_LIMIT_REACHED: 'PUBLISHED_LIMIT_REACHED',
   MEMBERSHIP_LIMIT_REACHED: 'MEMBERSHIP_LIMIT_REACHED',
@@ -147,6 +149,9 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   UNSUPPORTED_FORMAT_SCHEMA:
     'This format setup is not supported; update the app',
   TABLE_FULL: 'There are no seats left',
+  PARTICIPATION_UNAVAILABLE: 'You cannot take part in this game',
+  BLOCK_LIMIT_REACHED:
+    'You have reached the maximum number of blocked users; remove an old block first',
   DRAFT_LIMIT_REACHED: 'You have reached the maximum number of drafts',
   PUBLISHED_LIMIT_REACHED:
     'You have reached the maximum number of published games',

@@ -85,6 +85,10 @@ export function searchSql(q: DiscoveryQuery): {
      JOIN nearby n ON n.near_id = s.city_id
      WHERE s.lifecycle = 'published'
        AND s.starts_at > $4 AND s.starts_at < $5
+       AND EXISTS (SELECT 1 FROM users hu WHERE hu.id = s.host_id AND hu.status = 'active')
+       AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                        WHERE (b.owner_id = $3 AND b.blocked_id = s.host_id)
+                           OR (b.owner_id = s.host_id AND b.blocked_id = $3))
        AND s.capacity - (SELECT count(*) FROM participations p
                           WHERE p.session_id = s.id AND p.status = 'approved') >= $6
        ${facets.map((facet) => `AND ${facet}`).join('\n       ')}

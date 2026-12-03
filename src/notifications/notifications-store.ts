@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
   'request.withdrawn',
   'session.updated',
   'session.cancelled',
+  'membership.ended',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

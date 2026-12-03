@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { blockRelation } from './blocks-core.js';
 import {
   COMPLETION_SCHEDULER,
   type CompletionScheduler,
@@ -692,7 +693,17 @@ export class SessionsService {
     const active =
       row.lifecycle === 'published' && row.ends_at.getTime() > now.getTime();
     if (!active && !own) return null;
+    // Unavailable hosts and block relations hide the game from outsiders;
+    // a player keeps seeing their own record.
+    if (!own && !(await this.reachableHost(tx, row.host_id, userId)))
+      return null;
     return role;
+  }
+
+  /** Host account active and no block in either direction with the viewer. */
+  private async reachableHost(tx: Sql, hostId: string, userId: string) {
+    if ((await rules.userStatus(tx, hostId)) !== 'active') return false;
+    return !(await blockRelation(tx, hostId, userId));
   }
 
   async location(
@@ -713,6 +724,11 @@ export class SessionsService {
           (row.lifecycle === 'draft' && viewer === 'host')) &&
         row.ends_at.getTime() > now.getTime();
       if (!active || (viewer !== 'host' && viewer !== 'participant'))
+        throw err(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN);
+      if (
+        viewer === 'participant' &&
+        !(await this.reachableHost(tx, row.host_id, userId))
+      )
         throw err(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN);
       const location = await store.findLocation(tx, sessionId);
       return {

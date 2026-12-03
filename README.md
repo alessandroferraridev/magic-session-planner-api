@@ -196,7 +196,7 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Joining (requests and approvals) closes at the start: `409 JOINING_CLOSED`. At most 50 pending requests per game (`409 REQUEST_LIMIT_REACHED`) and 20 active memberships per player. Games of a host whose account is not active answer `404`.
 - Locks: actor user, session, then memberships. Concurrent approvals of the last seat give it to exactly one player (HTTP E2E test). Participation changes do not advance the session `version`, which tracks the details a player saw; seats are always recounted under the lock.
 - Session detail includes `ownParticipation`: status and assignment of the viewer's own request or seat.
-- Still to come in step 5: blocking and immediate account deletion effects.
+- Still to come in step 5: immediate account deletion effects.
 
 ### Durable participation commands
 
@@ -228,6 +228,21 @@ Payloads carry a safe session projection (title, lifecycle, start, timezone, cit
 | `PATCH /v1/me/notifications/:id`          | `{ read: true }`: synchronous acknowledgement that advances the recipient revision and returns the entry and unread count; it never creates another notification                                                                                                                       |
 
 Notifications are deleted 90 days after creation by the daily retention run.
+
+## Blocking (roadmap step 5)
+
+| Route                          | Behavior                                                                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/me/blocks`            | Your own blocks, newest first (`before` cursor, up to 50 per page)                                                                                                                                                                         |
+| `PUT /v1/me/blocks/:userId`    | Blocks a user you have seen (shared game, or a host with a public game) and applies the effects in the same transaction. Idempotent; never yourself (`400`); unknown or unseen users `404`; 500 blocks at most (`409 BLOCK_LIMIT_REACHED`) |
+| `DELETE /v1/me/blocks/:userId` | Removes only your directed block (`204`, idempotent); memberships and location access are not restored                                                                                                                                     |
+
+Block and unblock are safety actions on the safety bucket (10/min per user, 30/min per IP). Under the blocker's user lock, every shared active game is locked in UUID order and the other user's membership is rechecked inside the lock:
+
+- the blocker hosts: the blocked user's pending/approved seat ends, with a generic `membership.ended` notification (no actor);
+- the blocked user hosts, or both are players: the blocker withdraws (the host sees an ordinary withdrawal).
+
+A block in either direction then hides the other user's hosted games from discovery and detail (`404`), denies the location (`403`), and rejects a request or approval when the candidate is blocked with the host or any approved player (`409 PARTICIPATION_UNAVAILABLE`, without saying who blocked whom). Games of hosts whose account is no longer active are hidden the same way; players keep seeing their own record, without the address.
 
 ## Game completion (roadmap step 5)
 

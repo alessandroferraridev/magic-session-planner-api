@@ -1,5 +1,6 @@
 import type { Sql } from '../commands/command-store.js';
 import { domainError } from '../commands/domain-error.js';
+import { blockRelation, ensureNoBlock } from './blocks-core.js';
 import * as participation from './participation-store.js';
 import {
   checkMembershipCap,
@@ -92,6 +93,8 @@ export async function requestSeat(
   await requireActiveActor(tx, userId);
   const row = await lockVisible(tx, sessionId);
   if (row.host_id === userId) throw conflict('session', 'isHost');
+  // A block with the host hides the game, like discovery does.
+  if (await blockRelation(tx, userId, row.host_id)) throw notFound();
   const own = await participation.lockOwn(tx, sessionId, userId);
   if (own?.status === 'pending' || own?.status === 'approved')
     return { sessionId, participationId: own.id };
@@ -101,6 +104,7 @@ export async function requestSeat(
   ensureVersion(row, input.expectedVersion);
   if (own?.status === 'rejected') throw domainError('REQUEST_REJECTED', 409);
   if (row.confirmed >= row.capacity) throw domainError('TABLE_FULL', 409);
+  await ensureNoBlock(tx, sessionId, row.host_id, userId);
   if (
     (await participation.countByStatus(tx, sessionId, 'pending')) >=
     PARTICIPATION_LIMITS.pendingPerSession
@@ -245,6 +249,7 @@ export async function decideRequest(
   }
   if ((await userStatus(tx, target.user_id)) !== 'active')
     throw conflict('status', 'notPending');
+  await ensureNoBlock(tx, sessionId, row.host_id, target.user_id);
   if (row.confirmed >= row.capacity) throw domainError('TABLE_FULL', 409);
   await participation.setStatus(tx, target.id, 'approved', userId, now);
   await place(tx, sessionId, target, input.assignment ?? null);
