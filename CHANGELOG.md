@@ -7,7 +7,12 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 ### Added
 
 - Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock (#22).
-- In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention.
+- In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention (#23).
+- Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user.
+
+### Changed
+
+- `POST /sessions/:id/requests` and `PATCH /sessions/:id/requests/:requestId` now require an `Idempotency-Key` header.
 
 ## [0.1.0] - 2026-12-03
 
