@@ -1,4 +1,9 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { collectEvents } from '../notifications/event-sink.js';
+import {
+  PUSH_DISPATCHER,
+  type PushDispatcher,
+} from '../push/push-dispatcher.js';
 import { keyedHash } from '../auth/auth-crypto.js';
 import { AUTH_CLOCK } from '../auth/auth-clock.js';
 import { AuthKeysService } from '../auth/auth-keys.service.js';
@@ -255,6 +260,7 @@ export class SessionsService {
     private readonly database: DatabaseConnection,
     private readonly keys: AuthKeysService,
     @Inject(AUTH_CLOCK) private readonly clock: () => Date,
+    @Inject(PUSH_DISPATCHER) private readonly push: PushDispatcher,
   ) {}
 
   async transaction() {
@@ -424,7 +430,9 @@ export class SessionsService {
   ): Promise<SessionDto> {
     const fields = checkFields(input);
     const transaction = await this.transaction();
+    let events = new Set<string>();
     await transaction(async (tx) => {
+      events = collectEvents(tx);
       const now = this.clock();
       await authStore.lockUser(tx, userId);
       const row = await this.lockOwned(tx, userId, sessionId);
@@ -519,6 +527,7 @@ export class SessionsService {
           now,
         );
     });
+    await this.push.dispatch({ eventIds: [...events] });
     return this.detailAfterWrite(sessionId, userId);
   }
 
@@ -575,7 +584,9 @@ export class SessionsService {
     sessionId: string,
   ): Promise<SessionDto> {
     const transaction = await this.transaction();
+    let events = new Set<string>();
     await transaction(async (tx) => {
+      events = collectEvents(tx);
       const now = this.clock();
       await authStore.lockUser(tx, userId);
       const row = await this.lockOwned(tx, userId, sessionId);
@@ -609,6 +620,7 @@ export class SessionsService {
         now,
       );
     });
+    await this.push.dispatch({ eventIds: [...events] });
     return this.detailAfterWrite(sessionId, userId);
   }
 

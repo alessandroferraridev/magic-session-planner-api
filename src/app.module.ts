@@ -12,6 +12,7 @@ import {
   type CommandsOptions,
 } from './commands/commands.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { PushModule, type PushOptions } from './push/push.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import {
   PlacesModule,
@@ -28,6 +29,7 @@ export interface AppModuleOptions {
   places?: PlacesModuleOptions;
   diagnostics?: DiagnosticsOptions;
   commands?: CommandsOptions;
+  push?: PushOptions;
   /**
    * Workflow queue/step routes. Default: on, except APP_ENV=test where
    * commands run in-process.
@@ -70,6 +72,7 @@ export class AppModule {
         PlacesModule.register(options.places),
         FormatsModule,
         CommandsModule.register(options.commands),
+        PushModule.register(options.push),
         SessionsModule,
         NotificationsModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),

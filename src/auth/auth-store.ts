@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { removeSessionDevices } from '../push/push-store.js';
 import type { Sql } from '../commands/command-store.js';
 import type { IdentityProviderId } from './identity-providers.js';
 
@@ -331,6 +332,8 @@ export async function revokeSession(
       WHERE id = $1 AND revoked_at IS NULL RETURNING id`,
     [sessionId, now, reason],
   );
+  // Logout and revocation end the installation's push association.
+  await removeSessionDevices(tx, [sessionId]);
   return rows.length > 0;
 }
 
@@ -344,6 +347,10 @@ export async function revokeUserSessions(
     `UPDATE auth_sessions SET revoked_at = $2, revoked_reason = $3
       WHERE user_id = $1 AND revoked_at IS NULL RETURNING id`,
     [userId, now, reason],
+  );
+  await removeSessionDevices(
+    tx,
+    rows.map((r) => r.id),
   );
   return rows.length;
 }

@@ -27,6 +27,7 @@ export const ErrorCode = {
   PROVIDER_CREDENTIAL_INVALID: 'PROVIDER_CREDENTIAL_INVALID',
   REFRESH_TOKEN_INVALID: 'REFRESH_TOKEN_INVALID',
   ACCOUNT_UNAVAILABLE: 'ACCOUNT_UNAVAILABLE',
+  INSTALLATION_MISMATCH: 'INSTALLATION_MISMATCH',
   ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
   POLICY_VERSION_OUTDATED: 'POLICY_VERSION_OUTDATED',
   IDENTITY_ALREADY_LINKED: 'IDENTITY_ALREADY_LINKED',
@@ -129,6 +130,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PROVIDER_CREDENTIAL_INVALID: 'The sign-in credential could not be verified',
   REFRESH_TOKEN_INVALID: 'The session is no longer valid; sign in again',
   ACCOUNT_UNAVAILABLE: 'This account is not available',
+  INSTALLATION_MISMATCH:
+    'Push can be registered only for the installation you are signed in on',
   ONBOARDING_REQUIRED: 'Complete your profile to continue',
   POLICY_VERSION_OUTDATED: 'Please review the current terms before continuing',
   IDENTITY_ALREADY_LINKED: 'This sign-in account belongs to another profile',

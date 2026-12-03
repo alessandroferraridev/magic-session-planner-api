@@ -69,6 +69,7 @@ The server listens on `0.0.0.0:3000`. The Android emulator reaches the host as `
 | `APPLE_BUNDLE_ID`, `APPLE_SERVICE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_REDIRECT_URI`, `APPLE_APP_RETURN_URL` | only when Apple is enabled                                 |                                                           | App ID (native audience), Services ID (browser audience), Team/Key IDs and the PKCS#8 Sign in with Apple key, the HTTPS callback `https://<host>/v1/auth/apple/callback`, the app return route (`magicsessionplanner[-variant]://...`) |
 | `AUTH_CREDENTIAL_KEY`                                                                                                                     | only when Apple is enabled                                 |                                                           | Base64 of 32 random bytes; encrypts provider revocation credentials                                                                                                                                                                    |
 | `AUTH_PROVIDERS`                                                                                                                          | no                                                         | `google`                                                  | Enabled sign-in providers (`google`, `apple`), comma-separated, in display order. Apple is prepared in code but disabled until the Apple Developer Program is funded                                                                   |
+| `EXPO_ACCESS_TOKEN`                                                                                                                       | no                                                         |                                                           | Optional Expo access token for push sends (Vercel sensitive variable); only needed when enhanced push security is enabled on the Expo project. FCM credentials live in the Expo project, never here                                    |
 | `TEST_DATABASE_ADMIN_URL`                                                                                                                 | tests only                                                 | `postgres://msp:msp_local_only@localhost:5432/postgres`   | loopback hosts only                                                                                                                                                                                                                    |
 
 ## Commands
@@ -195,7 +196,7 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Joining (requests and approvals) closes at the start: `409 JOINING_CLOSED`. At most 50 pending requests per game (`409 REQUEST_LIMIT_REACHED`) and 20 active memberships per player. Games of a host whose account is not active answer `404`.
 - Locks: actor user, session, then memberships. Concurrent approvals of the last seat give it to exactly one player (HTTP E2E test). Participation changes do not advance the session `version`, which tracks the details a player saw; seats are always recounted under the lock.
 - Session detail includes `ownParticipation`: status and assignment of the viewer's own request or seat.
-- Still to come in step 5: push, blocking, immediate account deletion effects and automatic completion.
+- Still to come in step 5: blocking, immediate account deletion effects and automatic completion.
 
 ### Durable participation commands
 
@@ -210,7 +211,7 @@ Seat requests and host decisions follow the durable command protocol (delivery-a
 
 ## Inbox and entry snapshot (roadmap step 5)
 
-Every participation change records an in-app notification for the affected users in the same transaction as the change, with a per-user monotonic revision (`user_sync_cursors`, locked after session and membership rows, in UUID order). The inbox is the authoritative record; push (next increment) will only deliver these entries faster.
+Every participation change records an in-app notification for the affected users in the same transaction as the change, with a per-user monotonic revision (`user_sync_cursors`, locked after session and membership rows, in UUID order). The inbox is the authoritative record; push only delivers these entries faster (see below).
 
 | Event                                    | Recipients                                                                      |
 | ---------------------------------------- | ------------------------------------------------------------------------------- |
@@ -227,6 +228,22 @@ Payloads carry a safe session projection (title, lifecycle, start, timezone, cit
 | `PATCH /v1/me/notifications/:id`          | `{ read: true }`: synchronous acknowledgement that advances the recipient revision and returns the entry and unread count; it never creates another notification                                                                                                                       |
 
 Notifications are deleted 90 days after creation by the daily retention run.
+
+## Push notifications (roadmap step 5)
+
+Push is best effort through the Expo push service (`expo-server-sdk`, FCM for Android); the inbox, the snapshot and command outcomes stay authoritative.
+
+| Route                                        | Behavior                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT /v1/me/push-devices/:installationId`    | `{ token, platform, enabled }` with an Expo push token. Only the installation of the current auth session (`403 INSTALLATION_MISMATCH` otherwise); signing in with another account on the same phone rebinds it. Call on sign-in and on foreground return: it renews the association. 20/min per user |
+| `DELETE /v1/me/push-devices/:installationId` | Removes the association (idempotent, `204`)                                                                                                                                                                                                                                                           |
+
+- **Association lifetime.** One row per installation, bound to the auth session that registered it. Logout, `logout-all`, session revocation and refresh-token reuse remove it in the same transaction; 90 days without a foreground registration end it (retention). `enabled: false` keeps the row but sends nothing. A token the provider reports as `DeviceNotRegistered` is disabled until the app registers again.
+- **Dispatch.** Every change that records notifications hands their event IDs to delivery after commit: the durable participation workflow (one step after the outcome) and the synchronous paths (withdrawal, game edits, cancellation). The command's actor also receives the terminal outcome as a data-only update (`operation.completed`). Each committed change starts one `pushDeliveryWorkflow` run (`src/workflows/push-delivery.workflow.ts`) with IDs only; a failed handoff never undoes the change.
+- **Bounded execution.** Messages are built inside steps from the committed state, after rechecking that the device is enabled, its auth session is live and the account is active. At most five sends with jittered delays around 1, 5, 15 and 60 minutes (or the provider's `Retry-After`) within 24 hours; permanent errors are never retried. One receipt check about 15 minutes later and at most one more for receipts still missing; unconfirmed deliveries end as `unknown`. Nothing scans the notification table.
+- **Payload.** Localized title/body (`en`/`it`, from the recipient's profile) and `data` with `eventId`, recipient `revision`, `type`, the notification and the safe session projection; never the venue, the address or command input. Envelopes stay below 4 KiB, otherwise a typed invalidation is sent.
+- **Diagnostics.** `push_deliveries` keeps per-device status, attempts, ticket and error for 7 days.
+- `APP_ENV=test` (HTTP suites, device E2E server) runs the same delivery steps in-process through a recording transport and never reaches Expo.
 
 ## Discovery: nearby games (roadmap step 4)
 

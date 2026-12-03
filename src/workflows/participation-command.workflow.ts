@@ -10,7 +10,9 @@ import {
   runUserCommandExpiry,
   type CommandSummary,
 } from '../commands/user-command-execution.js';
+import { commandPushSource, hasPushWork } from '../push/push-delivery.js';
 import { participationHandlers } from '../sessions/participation-commands.js';
+import { pushDeliveryWorkflow } from './push-delivery.workflow.js';
 
 /**
  * Durable execution of one participation command (seat request or host
@@ -22,14 +24,22 @@ export async function participationCommandWorkflow(
   operationId: string,
 ): Promise<CommandSummary> {
   'use workflow';
+  let summary: CommandSummary;
   try {
-    return await executeParticipationStep(operationId);
+    summary = await executeParticipationStep(operationId);
   } catch {
     // Retries exhausted without a committed outcome: arbitrate at the deadline.
     const pending = await readParticipationDeadlineStep(operationId);
     await sleep(new Date(pending.deadlineAt));
-    return await expireParticipationStep(operationId);
+    summary = await expireParticipationStep(operationId);
   }
+  try {
+    // Separate run: a 24-hour delivery must not hold the command outcome.
+    await dispatchParticipationPushStep(operationId);
+  } catch {
+    // Best effort: the inbox and the outcome stay authoritative.
+  }
+  return summary;
 }
 
 let pool: ReturnType<typeof createPgPool> | undefined;
@@ -49,6 +59,17 @@ async function executeParticipationStep(
   );
 }
 executeParticipationStep.maxRetries = 3;
+
+async function dispatchParticipationPushStep(
+  operationId: string,
+): Promise<void> {
+  'use step';
+  const source = await commandPushSource(transaction(), operationId);
+  if (!hasPushWork(source)) return;
+  const { start } = await import('workflow/api');
+  await start(pushDeliveryWorkflow, [source]);
+}
+dispatchParticipationPushStep.maxRetries = 2;
 
 async function readParticipationDeadlineStep(
   operationId: string,

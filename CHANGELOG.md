@@ -8,7 +8,8 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 
 - Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock (#22).
 - In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention (#23).
-- Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user.
+- Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user (#24).
+- Push notifications through Expo: `PUT`/`DELETE /me/push-devices/:installationId`, associations bound to the auth session, bounded delivery workflow with retries and receipt checks, data-only command outcomes, 90-day device and 7-day diagnostics retention.
 
 ### Changed
 

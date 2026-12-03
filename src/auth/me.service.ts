@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { removeSessionDevices } from '../push/push-store.js';
 import { ApiException, ErrorCode } from '../common/errors/api-error.js';
 import { typeormTransactionRunner } from '../commands/typeorm-transaction.js';
 import { DatabaseConnection } from '../database/database-connection.js';
@@ -152,6 +153,10 @@ export class MeService {
         `UPDATE auth_sessions SET revoked_at = $3, revoked_reason = 'revoked-by-user'
           WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id`,
         [sessionId, userId, this.clock()],
+      );
+      await removeSessionDevices(
+        tx,
+        rows.map((r) => r.id),
       );
       return rows.length > 0;
     });

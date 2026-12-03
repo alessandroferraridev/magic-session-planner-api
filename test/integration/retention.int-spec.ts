@@ -41,6 +41,7 @@ describe('auth and command retention (real PostgreSQL)', () => {
 
   beforeEach(async () => {
     for (const t of [
+      'push_devices',
       'refresh_tokens',
       'auth_sessions',
       'auth_transactions',
@@ -160,6 +161,25 @@ describe('auth and command retention (real PostgreSQL)', () => {
         [recipient, randomUUID(), revision, created],
       );
     }
+    // Push associations: 90 days without foreground use; diagnostics 7 days.
+    const devices: string[] = [];
+    for (const [seen, n] of [
+      [days(91), 1],
+      [days(10), 2],
+    ] as const) {
+      const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO push_devices (user_id, auth_session_id, installation_hash, token, platform, enabled, created_at, updated_at, last_seen_at)
+         VALUES ($1, $2, $3, $4, 'android', true, $5, $5, $5) RETURNING id`,
+        [userId, live, `inst-${n}`, `ExpoPushToken[t${n}]`, seen],
+      );
+      devices.push((rows[0] as { id: string }).id);
+    }
+    for (const created of [days(8), days(1)])
+      await pool.query(
+        `INSERT INTO push_deliveries (device_id, operation_id, status, created_at, updated_at)
+         VALUES ($1, $2, 'sent', $3, $3)`,
+        [devices[1], randomUUID(), created],
+      );
 
     const result = await tx((t) => runRetention(t, NOW));
     expect(result).toEqual({
@@ -169,6 +189,8 @@ describe('auth and command retention (real PostgreSQL)', () => {
       throttleBuckets: 1,
       commandOperations: 1,
       notifications: 1,
+      pushDevices: 1,
+      pushDeliveries: 1,
     });
     // A second pass is a no-op.
     expect(

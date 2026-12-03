@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Sql } from '../commands/command-store.js';
+import { recordEvent } from './event-sink.js';
 
 export const NOTIFICATION_TYPES = [
   'request.received',
@@ -106,6 +107,7 @@ export async function notify(
     );
     out.push(rows[0] as NotificationRow);
   }
+  if (out.length > 0) recordEvent(tx, eventId);
   return out;
 }
 
