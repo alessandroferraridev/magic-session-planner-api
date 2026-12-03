@@ -6,6 +6,7 @@ import type { ControlledIssuer } from './controlled-issuer.js';
 
 export interface TestUser {
   id: string;
+  installationId: string;
   accessToken: string;
   auth: { Authorization: string };
 }
@@ -17,12 +18,16 @@ export interface TestUser {
 export async function signIn(
   app: NestExpressApplication,
   issuer: ControlledIssuer,
-  options: { sub?: string; displayName?: string | null } = {},
+  options: {
+    sub?: string;
+    displayName?: string | null;
+    installationId?: string;
+  } = {},
 ): Promise<TestUser> {
   const http = () => request(app.getHttpServer());
   const verifier = randomBytes(32).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
-  const installationId = randomUUID();
+  const installationId = options.installationId ?? randomUUID();
   const start = await http()
     .post('/v1/auth/google/start')
     .send({ installationId, platform: 'android', codeChallenge: challenge })
@@ -53,5 +58,10 @@ export async function signIn(
       })
       .expect(200);
   }
-  return { id: res.body.user.id as string, accessToken, auth };
+  return {
+    id: res.body.user.id as string,
+    installationId,
+    accessToken,
+    auth,
+  };
 }

@@ -5,6 +5,11 @@ import { UserCommandsService } from '../commands/user-commands.service.js';
 import { supersede } from '../commands/user-command-execution.js';
 import { ErrorCode } from '../common/errors/api-error.js';
 import { domainError } from '../commands/domain-error.js';
+import { collectEvents } from '../notifications/event-sink.js';
+import {
+  PUSH_DISPATCHER,
+  type PushDispatcher,
+} from '../push/push-dispatcher.js';
 import * as core from './participation-core.js';
 import {
   PARTICIPATION_ACTIONS,
@@ -48,6 +53,7 @@ export class ParticipationService {
     private readonly sessions: SessionsService,
     private readonly commands: UserCommandsService,
     @Inject(AUTH_CLOCK) private readonly clock: () => Date,
+    @Inject(PUSH_DISPATCHER) private readonly push: PushDispatcher,
   ) {}
 
   /** Ordinary write admission, committed before the command is prepared. */
@@ -155,7 +161,8 @@ export class ParticipationService {
     sessionId: string,
   ): Promise<SessionDto> {
     const transaction = await this.sessions.transaction();
-    await transaction(async (tx) => {
+    const pushed = await transaction(async (tx) => {
+      const events = collectEvents(tx);
       const now = this.clock();
       await lockUser(tx, userId);
       await this.sessions.throttle(
@@ -169,7 +176,9 @@ export class ParticipationService {
       const queued = await core.supersedeRequests(tx, userId, sessionId);
       await supersede(tx, queued, now);
       await core.withdrawSeat(tx, userId, sessionId, now, queued.length > 0);
+      return { eventIds: [...events], operationIds: queued };
     });
+    await this.push.dispatch(pushed);
     return this.sessions.detailAfterWrite(sessionId, userId);
   }
 

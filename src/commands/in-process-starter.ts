@@ -1,5 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseConnection } from '../database/database-connection.js';
+import { commandPushSource } from '../push/push-delivery.js';
+import {
+  PUSH_DISPATCHER,
+  type PushDispatcher,
+} from '../push/push-dispatcher.js';
 import { participationHandlers } from '../sessions/participation-commands.js';
 import type { CommandStarter, CommandWorkflow } from './command-starter.js';
 import { runProbeAttempt } from './probe-execution.js';
@@ -17,7 +22,10 @@ export class InProcessCommandStarter implements CommandStarter {
   private readonly runs = new Map<string, Promise<void>>();
   private count = 0;
 
-  constructor(private readonly database: DatabaseConnection) {}
+  constructor(
+    private readonly database: DatabaseConnection,
+    @Inject(PUSH_DISPATCHER) private readonly push: PushDispatcher,
+  ) {}
 
   async start(
     operationId: string,
@@ -35,9 +43,10 @@ export class InProcessCommandStarter implements CommandStarter {
     );
     for (let attempt = 1; attempt <= 4; attempt += 1) {
       try {
-        if (workflow === 'participation')
+        if (workflow === 'participation') {
           await runUserCommandAttempt(transaction, id, participationHandlers);
-        else await runProbeAttempt(transaction, id, attempt);
+          await this.push.dispatch(await commandPushSource(transaction, id));
+        } else await runProbeAttempt(transaction, id, attempt);
         return;
       } catch {
         // Retry like a failed step delivery; reads expire it after the deadline.

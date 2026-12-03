@@ -16,6 +16,10 @@ export const RETENTION = {
   commandReceiptMs: 8 * DAY,
   /** In-app notifications: 90 days from creation. */
   notificationMs: 90 * DAY,
+  /** Push association: 90 days without a foreground registration. */
+  pushDeviceInactivityMs: 90 * DAY,
+  /** Per-device delivery diagnostics (tickets, receipts, errors). */
+  pushDeliveryMs: 7 * DAY,
 } as const;
 
 /** Rows deleted per table per run: bounded serverless-friendly batches. */
@@ -28,6 +32,8 @@ export interface RetentionResult {
   throttleBuckets: number;
   commandOperations: number;
   notifications: number;
+  pushDevices: number;
+  pushDeliveries: number;
 }
 
 async function deleteBatch(
@@ -104,6 +110,20 @@ export async function runRetention(
       'notifications',
       'created_at < $1',
       [ago(RETENTION.notificationMs)],
+      batch,
+    ),
+    pushDevices: await deleteBatch(
+      tx,
+      'push_devices',
+      'last_seen_at < $1',
+      [ago(RETENTION.pushDeviceInactivityMs)],
+      batch,
+    ),
+    pushDeliveries: await deleteBatch(
+      tx,
+      'push_deliveries',
+      'created_at < $1',
+      [ago(RETENTION.pushDeliveryMs)],
       batch,
     ),
   };

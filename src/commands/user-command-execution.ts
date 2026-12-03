@@ -1,3 +1,4 @@
+import { collectEvents, discardEvents } from '../notifications/event-sink.js';
 import { nextRevision } from '../notifications/notifications-store.js';
 import {
   complete,
@@ -54,12 +55,14 @@ export async function finish(
   now: Date,
   result: unknown,
   errorCode: string | null,
+  eventIds: string[] = [],
 ): Promise<CommandOperation> {
   const done = await complete(tx, op.id, status, now, result, errorCode);
   const revision = await nextRevision(tx, op.actorKey);
+  // Events of the committed effect, dispatched after commit by ID.
   await tx.query(
-    `UPDATE command_operations SET sync_revision = $2 WHERE id = $1`,
-    [op.id, revision],
+    `UPDATE command_operations SET sync_revision = $2, event_ids = $3 WHERE id = $1`,
+    [op.id, revision, eventIds],
   );
   return { ...done, syncRevision: revision };
 }
@@ -105,12 +108,14 @@ export async function executeUserCommand(
   const handler = handlers[op.action];
   if (!handler) throw new Error(`no handler for ${op.action}`);
   await tx.query('SAVEPOINT command_effect');
+  const events = collectEvents(tx);
   try {
     const result = await handler(tx, op.actorKey, op.input, now);
-    return await finish(tx, op, 'succeeded', now, result, null);
+    return await finish(tx, op, 'succeeded', now, result, null, [...events]);
   } catch (error) {
     if (!(error instanceof DomainError)) throw error;
     await tx.query('ROLLBACK TO SAVEPOINT command_effect');
+    discardEvents(tx);
     return finish(
       tx,
       op,
