@@ -180,8 +180,20 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 
 - Rules (data-and-api.md): title 3-80, description ≤ 2,000, notes ≤ 500 (public text filter), BCP 47 `playLanguage`, duration ≤ 24 h, start ≤ 90 days ahead, end in the future; 10 unexpired drafts, 5 published, 20 active memberships (`DRAFT_LIMIT_REACHED`, `PUBLISHED_LIMIT_REACHED`, `MEMBERSHIP_LIMIT_REACHED`); creation 5/h per user and 20/h per IP, other writes 30/min (60/min per IP) and 20 edits per session per day, cancellation in the separate safety bucket, reads 60/min (120/min per IP).
 - Locks: actor user, then the session row. Group/team/role rows follow the validated slot plan in place; a playing host takes the first free slot.
-- Requests, approvals and assignments of other players arrive in step 4.
+- Requests, approvals and assignments of other players arrive in step 5.
 - The device E2E smoke (`npm run e2e:server:smoke`) hosts and publishes a four-player table and checks the three open seats.
+
+## Discovery: nearby games (roadmap step 4)
+
+| Route | Behaviour |
+| --- | --- |
+| `POST /v1/discovery/search` | Published games that have not started, with at least `minAvailableSeats` (default 1) open, in the canonical city of the current position and in cities whose centroid lies within `radiusKm` (1-100, default 25). Position only in the body. Response: `origin` city, `radiusKm`, city-only cards (format summary, host display name, play language, seats, `viewerRole`; never venue, address, coordinates or distance) and `nextOffset` |
+
+- Position → canonical city through the geocoder (Geoapify on deployed environments, controlled fixtures in tests); the city row is upserted, the position itself is never stored or logged (request bodies are not logged; latitude/longitude are redacted).
+- Query (`src/discovery/discovery-store.ts`): nearby city centroids through the GiST index (`ST_DWithin` in meters, plus the origin city), then their published sessions through the partial `(city_id, starts_at)` index; ranking by city distance, start time and ID. Exact session points are never read. `test/integration/discovery-plan.int-spec.ts` checks the plan, units and paging on 5,000 cities and 2,000 games.
+- Filters: `formatCodes` (primary or base), `families`, `modifierCodes`, `mediums`, `playIntents`, `playLanguages` (OR within a facet, AND across), `startsAfter`/`startsBefore` (default now → +30 days, window ≤ 90 days). Page `limit` ≤ 50 (default 20), `offset` ≤ 1,000.
+- Errors: `422 CITY_UNRESOLVED` (no city for the position, e.g. open sea), `503 GEOCODING_UNAVAILABLE`, `429` above 20 searches a minute per user or 60 per IP (plus the shared provider budget).
+- Migration `DiscoveryIndexes`: base-code, family and modifier indexes on `session_formats`.
 
 ## Durable command prototype (Workflow SDK)
 

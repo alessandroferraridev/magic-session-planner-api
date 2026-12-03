@@ -57,7 +57,7 @@ export default {
     './src/auth/{auth.service,auth-store,auth-keys.service,provider-token-verifier,throttle,profile-rules,me.service,auth-crypto,auth-providers.service,identity-providers,auth-proofs.service,identity-link.service,provider-revocations,credential-cipher,apple-config}.ts':
       { branches: 90, statements: 90 },
     // Exact-location privacy and geocoding admission (roadmap step 3).
-    './src/{places/geocoder,places/places.service,places/places-store,common/validation/text-rules,common/validation/public-text-filter,formats/selection/format-selection,formats/formats.service,sessions/sessions.service,sessions/sessions-store}.ts':
+    './src/{places/geocoder,places/places.service,places/places-store,common/validation/text-rules,common/validation/public-text-filter,formats/selection/format-selection,formats/formats.service,sessions/sessions.service,sessions/sessions-store,discovery/discovery.service,discovery/discovery-store}.ts':
       { branches: 90, statements: 90 },
   },
 };
