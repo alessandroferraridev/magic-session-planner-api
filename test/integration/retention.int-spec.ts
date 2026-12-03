@@ -191,6 +191,7 @@ describe('auth and command retention (real PostgreSQL)', () => {
       notifications: 1,
       pushDevices: 1,
       pushDeliveries: 1,
+      completedSessions: 0,
     });
     // A second pass is a no-op.
     expect(

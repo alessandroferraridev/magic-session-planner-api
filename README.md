@@ -137,7 +137,7 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Provider verification uses `jose` with each provider's published JWKS. Tests inject a controlled issuer through DI (`test/support/controlled-issuer.ts`); no configuration disables verification.
 - **Device E2E server** (`npm run e2e:server`, after `npm run build` and migrations, `APP_ENV=test` only): `test/e2e-server/server.mjs` starts the compiled API with controlled Google/Apple issuer keys injected through DI and adds `POST /v1/e2e/google-id-token {nonce}`, which signs a Google-shaped ID token for that nonce. App builds made with `APP_E2E_AUTH=true` use it instead of Credential Manager, so Maestro drives signed-in journeys while the real verifier, transactions and sessions run unchanged. It lives under `test/`, is never compiled into `dist/` or deployed, and refuses to start outside `APP_ENV=test`. CI runs `npm run e2e:server:smoke` against it (start → token → exchange → `/v1/me`, and a nonce mismatch rejected).
 - Coverage: authentication logic files have a 90% branch gate in `jest.config.js`.
-- Retention: `npm run maintenance:retention` deletes, in bounded batches (5,000 rows per table per run), expired auth transactions, sessions 30 days after they ended (revocation, absolute limit or 30-day inactivity) with their refresh hashes, consumed refresh tokens after 30 days, throttle buckets after 24 hours and terminal command receipts after 8 days. The **Maintenance** workflow runs it daily at 03:17 UTC on staging (production on demand once migrated).
+- Retention: `npm run maintenance:retention` deletes, in bounded batches (5,000 rows per table per run), expired auth transactions, sessions 30 days after they ended (revocation, absolute limit or 30-day inactivity) with their refresh hashes, consumed refresh tokens after 30 days, throttle buckets after 24 hours, terminal command receipts after 8 days, notifications after 90 days, push associations after 90 days without a foreground registration and push diagnostics after 7 days; it also completes published games that ended over an hour ago. The **Maintenance** workflow runs it daily at 03:17 UTC on staging (production on demand once migrated).
 - Apple (implemented, **disabled**: every Apple route answers `403 AUTH_PROVIDER_DISABLED` until `AUTH_PROVIDERS` includes `apple`): iOS native exchange requires the authorization code, exchanged at Apple for the refresh token kept only AES-256-GCM-encrypted (`AUTH_CREDENTIAL_KEY`, outside PostgreSQL) to revoke the grant on unlink/deletion. Unlinking queues the revocation in `provider_revocations`; it is attempted immediately and retried by the maintenance run with exponential backoff (1 minute to 24 hours). Tests use a controlled Apple client and issuer (`test/support/controlled-apple-client.ts`, `test/support/apple-env.ts`); Apple's real endpoints are never called in CI.
 - Not yet: account deletion (later step), real-provider Apple smoke checks (need the Apple Developer Program).
 
@@ -196,7 +196,7 @@ Create a class in `src/database/migrations/<timestamp>-<Name>.ts` and append it 
 - Joining (requests and approvals) closes at the start: `409 JOINING_CLOSED`. At most 50 pending requests per game (`409 REQUEST_LIMIT_REACHED`) and 20 active memberships per player. Games of a host whose account is not active answer `404`.
 - Locks: actor user, session, then memberships. Concurrent approvals of the last seat give it to exactly one player (HTTP E2E test). Participation changes do not advance the session `version`, which tracks the details a player saw; seats are always recounted under the lock.
 - Session detail includes `ownParticipation`: status and assignment of the viewer's own request or seat.
-- Still to come in step 5: blocking, immediate account deletion effects and automatic completion.
+- Still to come in step 5: blocking and immediate account deletion effects.
 
 ### Durable participation commands
 
@@ -228,6 +228,12 @@ Payloads carry a safe session projection (title, lifecycle, start, timezone, cit
 | `PATCH /v1/me/notifications/:id`          | `{ read: true }`: synchronous acknowledgement that advances the recipient revision and returns the entry and unread count; it never creates another notification                                                                                                                       |
 
 Notifications are deleted 90 days after creation by the daily retention run.
+
+## Game completion (roadmap step 5)
+
+Publishing a game, or moving the end time of a published one, starts a `sessionCompletionWorkflow` run with `{ sessionId, generation, endsAt }` (`src/workflows/session-completion.workflow.ts`). It sleeps until the end and marks the game `completed` only if it is still published with the same `completion_generation`. Only end-time and lifecycle changes (edit of `endsAt`, cancellation) advance the generation, so title edits and membership changes never suppress completion, while a moved end makes the old run stale. Completed and cancelled games are terminal (`409 SESSION_CLOSED`).
+
+Access, joining and edits already follow the current server time, so a late or lost job changes no authorization. If the handoff fails, the daily retention run completes published games that ended over an hour ago (bounded batch, `completedSessions` in its result). `APP_ENV=test` records schedules instead of starting runs.
 
 ## Push notifications (roadmap step 5)
 

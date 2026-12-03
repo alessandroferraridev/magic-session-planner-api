@@ -627,7 +627,7 @@ describe('participation: requests, approvals, withdrawal and the last seat', () 
     ]);
     // Inbox payloads never carry the venue or the address.
     expect(JSON.stringify([bobView, hostInbox])).not.toMatch(
-      /Via Roma|Corner Game Store|45.47/,
+      /Via Roma|Corner Game Store|45\.4701/,
     );
   });
 

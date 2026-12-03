@@ -1,4 +1,9 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  COMPLETION_SCHEDULER,
+  type CompletionScheduler,
+} from './completion-scheduler.js';
+import type { CompletionTarget } from './session-completion.js';
 import { collectEvents } from '../notifications/event-sink.js';
 import {
   PUSH_DISPATCHER,
@@ -261,6 +266,8 @@ export class SessionsService {
     private readonly keys: AuthKeysService,
     @Inject(AUTH_CLOCK) private readonly clock: () => Date,
     @Inject(PUSH_DISPATCHER) private readonly push: PushDispatcher,
+    @Inject(COMPLETION_SCHEDULER)
+    private readonly completion: CompletionScheduler,
   ) {}
 
   async transaction() {
@@ -430,6 +437,7 @@ export class SessionsService {
   ): Promise<SessionDto> {
     const fields = checkFields(input);
     const transaction = await this.transaction();
+    let reschedule: CompletionTarget | null = null;
     let events = new Set<string>();
     await transaction(async (tx) => {
       events = collectEvents(tx);
@@ -454,8 +462,15 @@ export class SessionsService {
         checkSchedule(startsAt, endsAt, now);
         changes.starts_at = startsAt;
         changes.ends_at = endsAt;
-        if (endsAt.getTime() !== row.ends_at.getTime())
+        if (endsAt.getTime() !== row.ends_at.getTime()) {
           changes.completion_generation = row.completion_generation + 1;
+          if (row.lifecycle === 'published')
+            reschedule = {
+              sessionId,
+              generation: row.completion_generation + 1,
+              endsAt: endsAt.toISOString(),
+            };
+        }
       }
       for (const [field, column] of [
         ['title', 'title'],
@@ -527,6 +542,7 @@ export class SessionsService {
           now,
         );
     });
+    if (reschedule) await this.completion.schedule(reschedule);
     await this.push.dispatch({ eventIds: [...events] });
     return this.detailAfterWrite(sessionId, userId);
   }
@@ -538,7 +554,7 @@ export class SessionsService {
     expectedVersion: number,
   ): Promise<SessionDto> {
     const transaction = await this.transaction();
-    await transaction(async (tx) => {
+    const completion = await transaction(async (tx) => {
       const now = this.clock();
       await authStore.lockUser(tx, userId);
       const row = await this.lockOwned(tx, userId, sessionId);
@@ -573,7 +589,13 @@ export class SessionsService {
         { lifecycle: 'published', published_at: now },
         now,
       );
+      return {
+        sessionId,
+        generation: row.completion_generation,
+        endsAt: row.ends_at.toISOString(),
+      };
     });
+    await this.completion.schedule(completion);
     return this.detailAfterWrite(sessionId, userId);
   }
 
