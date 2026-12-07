@@ -22,7 +22,7 @@ import {
 const CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REVISION_PATTERN = /^\d{4}-\d{2}-\d{2}\.\d+$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const OFFICIAL_HUB_SIZE = 26;
+const OFFICIAL_HUB_SIZE = 25;
 
 const has = <T extends string>(list: readonly T[], value: unknown): boolean =>
   (list as readonly unknown[]).includes(value);
@@ -218,8 +218,8 @@ export type AliasResolution =
   | { kind: 'none' };
 
 /**
- * Resolves a search term to a canonical code. Ambiguous names (Brawl,
- * Highlander, Commander 1v1, ...) require an explicit choice; they are
+ * Resolves a search term to a canonical code. Ambiguous names
+ * (Highlander, Commander 1v1, ...) require an explicit choice; they are
  * never collapsed to one rules authority.
  */
 export function resolveFormatName(

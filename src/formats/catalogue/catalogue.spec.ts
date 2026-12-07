@@ -32,7 +32,6 @@ describe('format catalogue contract', () => {
       'vintage',
       'pauper',
       'commander',
-      'standard-brawl',
       'oathbreaker',
       'freeform',
       // limited
@@ -86,8 +85,6 @@ describe('format catalogue contract', () => {
       'alchemy',
       'historic',
       'timeless',
-      'arena-brawl',
-      'arena-competitive-brawl',
       'mtgo-commander-1v1',
       'momir-basic',
       'digital-custom',
@@ -97,8 +94,8 @@ describe('format catalogue contract', () => {
     );
   });
 
-  it('maps all 26 official hub labels to canonical entries', () => {
-    expect(catalogue.officialHub).toHaveLength(26);
+  it('maps all 25 offered official hub labels (Brawl removed) to canonical entries', () => {
+    expect(catalogue.officialHub).toHaveLength(25);
     const codes = new Set(catalogue.definitions.map((d) => d.code));
     for (const hub of catalogue.officialHub) {
       expect(hub.codes.length).toBeGreaterThan(0);
@@ -131,11 +128,6 @@ describe('format catalogue contract', () => {
   });
 
   it('distinguishes look-alike formats instead of sharing one profile', () => {
-    expect(find('standard-brawl').profiles[0]?.guidance.deckSizeExact).toBe(60);
-    expect(find('arena-brawl').profiles[0]?.guidance).toMatchObject({
-      deckSizeExact: 100,
-      startingLife: 25,
-    });
     expect(find('duel-commander').profiles[0]?.guidance.startingLife).toBe(20);
     expect(find('pauper-commander').profiles[0]?.guidance.startingLife).toBe(
       30,
@@ -202,7 +194,7 @@ describe('validateCatalogue rejects broken data', () => {
       expect.arrayContaining([
         'definition standard: duplicate code',
         'alias "Ghost": unknown target nope',
-        'official hub must list 26 labels, found 25',
+        'official hub must list 25 labels, found 24',
       ]),
     );
   });
@@ -271,7 +263,6 @@ describe('format name resolution', () => {
   it.each([
     ['EDH', 'commander'],
     ['edh', 'commander'],
-    ['Historic Brawl', 'arena-brawl'],
     ['PDH', 'pauper-commander'],
     ['2hg', 'two-headed-giant'],
     ['Gigante a Due Teste (2HG)', 'two-headed-giant'],
@@ -300,7 +291,6 @@ describe('format name resolution', () => {
   });
 
   it.each([
-    ['Brawl', ['standard-brawl', 'arena-brawl', 'arena-competitive-brawl']],
     [
       'Highlander',
       ['canadian-highlander', 'australian-highlander', 'european-highlander'],
@@ -312,6 +302,16 @@ describe('format name resolution', () => {
       codes,
     });
   });
+
+  it.each(['Brawl', 'Historic Brawl', 'Standard Brawl', 'Competitive Brawl'])(
+    'offers no format for %s (Brawl removed on 7 December 2026)',
+    (query) => {
+      expect(resolveFormatName(catalogue, query)).toEqual({ kind: 'none' });
+      expect(
+        catalogue.definitions.filter((d) => /brawl/i.test(d.code)),
+      ).toEqual([]);
+    },
+  );
 
   it('returns none for unknown or empty names', () => {
     expect(resolveFormatName(catalogue, 'Calvinball')).toEqual({
@@ -325,7 +325,7 @@ describe('formats.md example session fragments', () => {
   const examples: Record<string, FormatSelectionInput> = {
     'Commander pod': {
       formatCode: 'commander',
-      formatRevision: '2026-11-27.1',
+      formatRevision: '2026-12-07.1',
       profileCode: 'commander-multiplayer',
       schemaVersion: 1,
       medium: 'paper',
@@ -338,17 +338,17 @@ describe('formats.md example session fragments', () => {
     },
     'Team Sealed gathering': {
       formatCode: 'team-sealed',
-      formatRevision: '2026-11-27.1',
+      formatRevision: '2026-12-07.1',
       profileCode: 'three-player-team-sealed',
       schemaVersion: 1,
       medium: 'paper',
       playIntent: 'casual',
       gamePlan: { mode: 'team-match', structure: 'teams', teamSize: 3 },
     },
-    'Device-play Brawl gathering': {
-      formatCode: 'arena-brawl',
-      formatRevision: '2026-11-27.1',
-      profileCode: 'arena-brawl-100',
+    'Device-play Historic gathering': {
+      formatCode: 'historic',
+      formatRevision: '2026-12-07.1',
+      profileCode: 'historic-arena',
       schemaVersion: 1,
       medium: 'device-play',
       playIntent: 'casual',
@@ -375,7 +375,7 @@ describe('formats.md example session fragments', () => {
       checkSelection(catalogue, { ...base, formatCode: 'calvinball' }),
     ).toContain('UNKNOWN_FORMAT');
     expect(
-      checkSelection(catalogue, { ...base, profileCode: 'arena-brawl-100' }),
+      checkSelection(catalogue, { ...base, profileCode: 'historic-arena' }),
     ).toContain('PROFILE_NOT_IN_FORMAT');
     expect(
       checkSelection(catalogue, { ...base, medium: 'device-play' }),

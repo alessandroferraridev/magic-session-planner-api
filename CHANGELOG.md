@@ -16,6 +16,7 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 
 ### Changed
 
+- Format catalogue revision `2026-12-07.1`: Standard Brawl, Arena Brawl and Competitive Brawl removed with the Brawl and Historic Brawl aliases and the Brawl hub label; searching Brawl finds no format. Existing sessions keep their snapshot; editing one pinned to the previous revision answers `409 FORMAT_PROFILE_CHANGED` as for any revision change.
 - `POST /sessions/:id/requests` and `PATCH /sessions/:id/requests/:requestId` now require an `Idempotency-Key` header.
 
 ## [0.1.0] - 2026-12-03
