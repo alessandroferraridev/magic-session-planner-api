@@ -98,6 +98,19 @@ export class AuthService {
     input: AuthStartRequestDto,
     ip: string,
   ): Promise<AuthStartResponseDto> {
+    // A provider whose proof cannot be produced on this platform (Apple on
+    // web until enabled) is refused before any transaction exists.
+    if (
+      requiredProofs(action, provider).some(
+        (p) => IDENTITY_PROVIDERS[p].flows[input.platform] === 'unavailable',
+      )
+    ) {
+      throw new ApiException(
+        ErrorCode.AUTH_PROVIDER_DISABLED,
+        HttpStatus.FORBIDDEN,
+        'This sign-in method is not available on this platform',
+      );
+    }
     const installationHash = this.proofs.installationHash(input.installationId);
     const nonce = randomSecret();
     const now = this.clock();

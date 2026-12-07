@@ -44,6 +44,18 @@ export function configureApp(
   // Apple's browser callback form-posts its result (same size bound).
   app.useBodyParser('urlencoded', { limit: JSON_BODY_LIMIT, extended: false });
   app.disable('x-powered-by');
+  // Web app (web.md): exact allowed origins, bearer tokens, never cookies.
+  // Other origins receive no CORS headers, so browsers block them.
+  if (config.web.allowedOrigins.length > 0) {
+    app.enableCors({
+      origin: [...config.web.allowedOrigins],
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
+      exposedHeaders: ['ETag', 'Retry-After', 'X-Request-Id'],
+      credentials: false,
+      maxAge: 600,
+    });
+  }
   // Vercel terminates TLS and appends the client address to X-Forwarded-For.
   if (process.env.VERCEL) app.set('trust proxy', 1);
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });

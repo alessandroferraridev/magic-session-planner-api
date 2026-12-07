@@ -6,9 +6,20 @@
 export const IDENTITY_PROVIDER_IDS = ['google', 'apple'] as const;
 export type IdentityProviderId = (typeof IDENTITY_PROVIDER_IDS)[number];
 
-export type ClientPlatform = 'android' | 'ios';
-/** native: in-app SDK; browser: system-browser authorization-code flow. */
-export type SignInFlow = 'native' | 'browser';
+export const CLIENT_PLATFORMS = ['android', 'ios', 'web'] as const;
+export type ClientPlatform = (typeof CLIENT_PLATFORMS)[number];
+/**
+ * native: in-app SDK; browser: system-browser authorization-code flow;
+ * web: provider JavaScript library in the web app returning an ID token;
+ * unavailable: the provider cannot be used on that platform (web.md).
+ */
+export const SIGN_IN_FLOWS = [
+  'native',
+  'browser',
+  'web',
+  'unavailable',
+] as const;
+export type SignInFlow = (typeof SIGN_IN_FLOWS)[number];
 
 export interface IdentityProviderDefinition {
   readonly id: IdentityProviderId;
@@ -26,14 +37,16 @@ export const IDENTITY_PROVIDERS: Readonly<
     id: 'google',
     issuer: 'https://accounts.google.com',
     jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
-    flows: { android: 'native', ios: 'native' },
+    // Web: Google Identity Services ID token through the same exchange.
+    flows: { android: 'native', ios: 'native', web: 'web' },
   },
   apple: {
     id: 'apple',
     issuer: 'https://appleid.apple.com',
     jwksUri: 'https://appleid.apple.com/auth/keys',
     // Apple's Expo SDK is iOS-only; Android uses the browser callback flow.
-    flows: { android: 'browser', ios: 'native' },
+    // Web stays unavailable until Apple is enabled (Sign in with Apple JS).
+    flows: { android: 'browser', ios: 'native', web: 'unavailable' },
   },
 };
 

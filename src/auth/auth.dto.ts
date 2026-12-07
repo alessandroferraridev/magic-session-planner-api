@@ -13,6 +13,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { CLIENT_PLATFORMS, type ClientPlatform } from './identity-providers.js';
+
 const B64URL_43 = /^[A-Za-z0-9_-]{43}$/;
 
 export class AuthStartRequestDto {
@@ -24,9 +26,9 @@ export class AuthStartRequestDto {
   @IsUUID()
   installationId: string;
 
-  @ApiProperty({ type: String, enum: ['android', 'ios'] })
-  @IsIn(['android', 'ios'])
-  platform: 'android' | 'ios';
+  @ApiProperty({ type: String, enum: CLIENT_PLATFORMS })
+  @IsIn(CLIENT_PLATFORMS)
+  platform: ClientPlatform;
 
   @ApiProperty({
     type: String,
@@ -345,8 +347,8 @@ export class AuthSessionDto {
   @ApiProperty({ type: String, format: 'uuid' })
   id: string;
 
-  @ApiProperty({ type: String, enum: ['android', 'ios'] })
-  platform: 'android' | 'ios';
+  @ApiProperty({ type: String, enum: CLIENT_PLATFORMS })
+  platform: ClientPlatform;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: string;

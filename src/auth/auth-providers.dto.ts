@@ -1,11 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SIGN_IN_FLOWS, type SignInFlow } from './identity-providers.js';
 
 export class SignInFlowsDto {
-  @ApiProperty({ type: String, enum: ['native', 'browser'] })
-  android: 'native' | 'browser';
+  @ApiProperty({ type: String, enum: SIGN_IN_FLOWS })
+  android: SignInFlow;
 
-  @ApiProperty({ type: String, enum: ['native', 'browser'] })
-  ios: 'native' | 'browser';
+  @ApiProperty({ type: String, enum: SIGN_IN_FLOWS })
+  ios: SignInFlow;
+
+  @ApiProperty({
+    type: String,
+    enum: SIGN_IN_FLOWS,
+    description: 'Web app flow; `unavailable` hides the provider on web',
+  })
+  web: SignInFlow;
 }
 
 export class AuthProviderDto {
