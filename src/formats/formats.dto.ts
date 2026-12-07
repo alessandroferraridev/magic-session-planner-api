@@ -113,7 +113,7 @@ export class AliasResolutionDto {
 }
 
 export class FormatCatalogueDto {
-  @ApiProperty({ example: '2026-11-27.1' }) revision: string;
+  @ApiProperty({ example: '2026-12-07.1' }) revision: string;
   @ApiProperty({ example: 1 }) schemaVersion: number;
   @ApiProperty({ type: [FormatDefinitionDto] }) formats: FormatDefinitionDto[];
   @ApiProperty({ type: [AliasDto] }) aliases: AliasDto[];

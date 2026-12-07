@@ -22,6 +22,7 @@ export async function signIn(
     sub?: string;
     displayName?: string | null;
     installationId?: string;
+    platform?: 'android' | 'ios' | 'web';
   } = {},
 ): Promise<TestUser> {
   const http = () => request(app.getHttpServer());
@@ -30,7 +31,11 @@ export async function signIn(
   const installationId = options.installationId ?? randomUUID();
   const start = await http()
     .post('/v1/auth/google/start')
-    .send({ installationId, platform: 'android', codeChallenge: challenge })
+    .send({
+      installationId,
+      platform: options.platform ?? 'android',
+      codeChallenge: challenge,
+    })
     .expect(200);
   const idToken = await issuer.googleIdToken({
     sub: options.sub ?? `g-${randomUUID()}`,

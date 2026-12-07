@@ -3,7 +3,7 @@ import { removeSessionDevices } from '../push/push-store.js';
 import type { Sql } from '../commands/command-store.js';
 import type { IdentityProviderId } from './identity-providers.js';
 
-export type Platform = 'android' | 'ios';
+export type Platform = 'android' | 'ios' | 'web';
 export type UserStatus = 'active' | 'suspended' | 'deleting';
 
 export interface AuthTransactionRow {

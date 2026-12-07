@@ -16,7 +16,7 @@ const EXAMPLES = {
     capacity: 4,
     formatSelection: {
       formatCode: 'commander',
-      formatRevision: '2026-11-27.1',
+      formatRevision: '2026-12-07.1',
       profileCode: 'commander-multiplayer',
       schemaVersion: 1,
       medium: 'paper',
@@ -27,7 +27,7 @@ const EXAMPLES = {
         playersPerGame: 4,
       },
       settings: {
-        commander: { bracketRevision: '2026-11-27.1', targetBracket: 2 },
+        commander: { bracketRevision: '2026-12-07.1', targetBracket: 2 },
       },
       logistics: { deckSupply: 'bring-own', proxyPolicy: 'by-agreement' },
     },
@@ -36,7 +36,7 @@ const EXAMPLES = {
     capacity: 6,
     formatSelection: {
       formatCode: 'team-sealed',
-      formatRevision: '2026-11-27.1',
+      formatRevision: '2026-12-07.1',
       profileCode: 'three-player-team-sealed',
       schemaVersion: 1,
       medium: 'paper',
@@ -69,12 +69,12 @@ const EXAMPLES = {
       },
     },
   },
-  deviceBrawl: {
+  deviceHistoric: {
     capacity: 4,
     formatSelection: {
-      formatCode: 'arena-brawl',
-      formatRevision: '2026-11-27.1',
-      profileCode: 'arena-brawl-100',
+      formatCode: 'historic',
+      formatRevision: '2026-12-07.1',
+      profileCode: 'historic-arena',
       schemaVersion: 1,
       medium: 'device-play',
       playIntent: 'casual',
@@ -447,7 +447,7 @@ describe('formatSelection validation', () => {
     expect(
       errors(
         {
-          ...EXAMPLES.deviceBrawl.formatSelection,
+          ...EXAMPLES.deviceHistoric.formatSelection,
           gamePlan: {
             mode: 'duel-rotation',
             structure: 'duel',
@@ -479,7 +479,7 @@ describe('formatSelection validation', () => {
     expect(errors({ ...base, medium: 'device-play' })).toEqual(
       expect.arrayContaining(['formatSelection.medium:notSupported']),
     );
-    expect(errors({ ...base, profileCode: 'arena-brawl-100' })).toEqual([
+    expect(errors({ ...base, profileCode: 'historic-arena' })).toEqual([
       'formatSelection.profileCode:unknownProfile',
     ]);
     expect(errors({ ...base, playIntent: 'ranked' })).toContain(
@@ -680,7 +680,7 @@ describe('formatSelection edge cases', () => {
     expect(
       errs(
         {
-          ...EXAMPLES.deviceBrawl.formatSelection,
+          ...EXAMPLES.deviceHistoric.formatSelection,
           logistics: {
             devices: 'bring-own',
             networkAvailable: 'yes',
@@ -792,7 +792,7 @@ describe('formatSelection plan and client rules', () => {
   };
   const pod = EXAMPLES.commanderPod.formatSelection;
   const sealed = EXAMPLES.teamSealed.formatSelection;
-  const brawl = EXAMPLES.deviceBrawl.formatSelection;
+  const historic = EXAMPLES.deviceHistoric.formatSelection;
 
   it('reports missing plan parts and capacity mismatches', () => {
     expect(
@@ -811,7 +811,7 @@ describe('formatSelection plan and client rules', () => {
       ),
     ).toContain('formatSelection.gamePlan.teamCount:required');
     expect(errs(sealed, 9)).toContain('capacity:mismatchGamePlan');
-    expect(errs(brawl, 1)).toEqual(
+    expect(errs(historic, 1)).toEqual(
       expect.arrayContaining([
         'capacity:soloNotAllowed',
         'capacity:mismatchGamePlan',
@@ -849,7 +849,7 @@ describe('formatSelection plan and client rules', () => {
     expect(
       errs(
         {
-          ...brawl,
+          ...historic,
           settings: {
             digital: {
               client: 'arena',
@@ -864,7 +864,7 @@ describe('formatSelection plan and client rules', () => {
     expect(
       errs(
         {
-          ...brawl,
+          ...historic,
           settings: {
             digital: { client: 'mtgo', availability: 'host-confirmed' },
           },
@@ -872,7 +872,7 @@ describe('formatSelection plan and client rules', () => {
         4,
       ),
     ).toContain('formatSelection.settings.digital.client:isIn');
-    expect(errs({ ...brawl, settings: {} }, 4)).toContain(
+    expect(errs({ ...historic, settings: {} }, 4)).toContain(
       'formatSelection.settings.digital:required',
     );
     expect(errs({ ...pod, settings: { commander: 'yes' } }, 4)).toContain(
@@ -889,10 +889,10 @@ describe('formatSelection malformed references', () => {
       : r.errors.map((e) => `${e.field}:${e.constraints.join()}`);
   };
   const pod = EXAMPLES.commanderPod.formatSelection;
-  const brawl60 = {
+  const oathbreaker = {
     ...pod,
-    formatCode: 'standard-brawl',
-    profileCode: 'standard-brawl-60',
+    formatCode: 'oathbreaker',
+    profileCode: 'oathbreaker-60',
     gamePlan: { mode: 'single-game', structure: 'duel' },
   };
 
@@ -933,14 +933,14 @@ describe('formatSelection malformed references', () => {
     expect(
       validateFormatSelection(
         catalogue,
-        { ...brawl60, settings: { commander: {} } },
+        { ...oathbreaker, settings: { commander: {} } },
         2,
       ),
     ).toMatchObject({ ok: true });
     expect(
       errs(
         {
-          ...brawl60,
+          ...oathbreaker,
           settings: { commander: { targetBracket: 2, bracketRevision: REV } },
         },
         2,

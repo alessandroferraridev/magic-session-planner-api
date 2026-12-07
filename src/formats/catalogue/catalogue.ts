@@ -16,7 +16,7 @@ import type {
 } from './types.js';
 
 /**
- * Format catalogue, revision 2026-11-27.1 (application catalogue version, not
+ * Format catalogue, revision 2026-12-07.1 (application catalogue version, not
  * a Wizards rules date). Content follows formats.md accepted on 27 November
  * 2026. Review status is conservative:
  * - reviewed-summary: only where formats.md records a source check
@@ -26,7 +26,7 @@ import type {
  * Guidance values are copied from formats.md; anything it does not state is
  * left undefined so the host declares it instead of a guessed default.
  */
-export const CATALOGUE_REVISION = '2026-11-27.1';
+export const CATALOGUE_REVISION = '2026-12-07.1';
 export const CATALOGUE_SCHEMA_VERSION = 1;
 const SPEC_CHECKED_AT = '2026-11-27';
 const WOTC = 'Wizards of the Coast';
@@ -227,27 +227,6 @@ const CONSTRUCTED: FormatDefinition[] = [
         },
         layout: PODS_OR_DUELS,
         hostFields: ['pool-reference', 'proxy-policy', 'commander', 'bracket'],
-      }),
-    ],
-  ),
-  def(
-    'standard-brawl',
-    'base',
-    t('Standard Brawl'),
-    ['constructed', 'commander'],
-    [
-      profile({
-        code: 'standard-brawl-60',
-        status: 'needs-review',
-        source: {
-          authority: WOTC,
-          url: 'https://wpn.wizards.com/en/news/brawl-quick-guide-magics-new-format',
-        },
-        media: PAPER_OR_DEVICE,
-        clients: ['arena'],
-        guidance: { deckSizeExact: 60, singleton: true, commander: 'required' },
-        layout: PODS_OR_DUELS,
-        hostFields: ['pool-reference', 'proxy-policy', 'commander'],
       }),
     ],
   ),
@@ -809,11 +788,6 @@ const COMMUNITY: FormatDefinition[] = [
 ];
 
 // Digital formats at a physical gathering -----------------------------------
-const ARENA_UPDATE: SourceReference = {
-  authority: WOTC,
-  url: 'https://magic.wizards.com/en/news/mtg-arena/state-of-the-formats-2026',
-};
-
 function digital(
   code: string,
   label: LocalizedText,
@@ -873,38 +847,6 @@ const DIGITAL: FormatDefinition[] = [
     digital('timeless', t('Timeless'), 'arena', wotc('formats/timeless'), {
       guidance: { restrictedList: true },
     }),
-  ),
-  def(
-    'arena-brawl',
-    'base',
-    t(
-      'Brawl (Arena, formerly Historic Brawl)',
-      'Brawl (Arena, ex Historic Brawl)',
-    ),
-    ['digital', 'commander'],
-    digital('arena-brawl', t('Brawl'), 'arena', wotc('formats/brawl'), {
-      profileCode: 'arena-brawl-100',
-      guidance: {
-        deckSizeExact: 100,
-        singleton: true,
-        commander: 'required',
-        startingLife: 25,
-      },
-      layout: PODS_OR_DUELS,
-    }),
-  ),
-  def(
-    'arena-competitive-brawl',
-    'base',
-    t('Competitive Brawl (Arena)', 'Brawl competitivo (Arena)'),
-    ['digital', 'commander'],
-    digital(
-      'arena-competitive-brawl',
-      t('Competitive Brawl'),
-      'arena',
-      ARENA_UPDATE,
-      { status: 'reviewed-summary' },
-    ),
   ),
   def(
     'mtgo-commander-1v1',
@@ -971,11 +913,6 @@ const ALIASES: AliasEntry[] = [
     note: 'Competitive Commander intent and bracket, not a separate ban list.',
   },
   {
-    alias: 'Brawl',
-    targets: ['standard-brawl', 'arena-brawl', 'arena-competitive-brawl'],
-  },
-  { alias: 'Historic Brawl', targets: ['arena-brawl'] },
-  {
     alias: 'Highlander',
     targets: [
       'canadian-highlander',
@@ -1036,7 +973,6 @@ const OFFICIAL_HUB: HubCoverage[] = [
     codes: ['commander-draft', 'commander-box-league', 'commander-sealed'],
   },
   { label: 'Pauper', codes: ['pauper'] },
-  { label: 'Brawl', codes: ['arena-brawl', 'standard-brawl'] },
   { label: 'Conspiracy', codes: ['conspiracy-draft'] },
   { label: 'Two-Headed Giant', codes: ['two-headed-giant'] },
   { label: 'Legacy', codes: ['legacy'] },

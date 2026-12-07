@@ -17,12 +17,18 @@ describe('AuthProvidersService', () => {
   it('lists only enabled providers with their per-platform flows', () => {
     expect(service().list()).toEqual({
       providers: [
-        { id: 'google', flows: { android: 'native', ios: 'native' } },
+        {
+          id: 'google',
+          flows: { android: 'native', ios: 'native', web: 'web' },
+        },
       ],
     });
     expect(service('google,apple').list().providers).toEqual([
-      { id: 'google', flows: { android: 'native', ios: 'native' } },
-      { id: 'apple', flows: { android: 'browser', ios: 'native' } },
+      { id: 'google', flows: { android: 'native', ios: 'native', web: 'web' } },
+      {
+        id: 'apple',
+        flows: { android: 'browser', ios: 'native', web: 'unavailable' },
+      },
     ]);
   });
 
