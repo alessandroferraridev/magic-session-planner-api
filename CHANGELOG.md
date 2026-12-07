@@ -4,6 +4,10 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 
 ## [Unreleased]
 
+### Changed
+
+- Device/web E2E server: sign-in limit widened to 1000 per ten minutes in the test server only, so two-account E2E flows from one address are not throttled.
+
 ### Added
 
 - Session games and scoreboard (docs roadmap step 5c): `GET`/`POST /sessions/:id/games`, `GET`/`PATCH /sessions/:id/games/:gameId` (finish, draw, reopen, void, starting life with `expectedVersion`), `POST .../adjustments` (life, poison and commander-damage deltas applied once per UUIDv7 `operationId`), `POST`/`PATCH`/`DELETE /sessions/:id/guests`. Host and approved participants only; changes until the session end plus 24 hours; defaults from the format snapshot; session summary computed on read; deleted accounts shown as "Deleted player"; 31-day retention of batch receipts.

@@ -14,12 +14,18 @@ import { createApp } from '../../dist/app.setup.js';
 import { loadConfig } from '../../dist/config/app-config.js';
 import { PROVIDER_KEY_SETS } from '../../dist/auth/provider-token-verifier.js';
 import { GEOCODER } from '../../dist/places/geocoder.js';
+import { THROTTLE_RULES } from '../../dist/auth/throttle.js';
 import { e2eGeocoder } from './e2e-geocoder.mjs';
 
 if (process.env.APP_ENV !== 'test') {
   console.error('The E2E server only runs with APP_ENV=test');
   process.exit(1);
 }
+
+// Device and web E2E runs sign in many times from one address (several
+// flows, two accounts, sign-out and back). Only this test server widens the
+// sign-in limit; the deployed rules and their tests are unchanged.
+Object.assign(THROTTLE_RULES.signIn, { limit: 1000 });
 
 const E2E_GOOGLE_CLIENT_ID = 'e2e-web-client.apps.googleusercontent.com';
 const config = loadConfig({
