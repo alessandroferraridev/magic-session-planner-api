@@ -191,6 +191,7 @@ describe('auth and command retention (real PostgreSQL)', () => {
       notifications: 1,
       pushDevices: 1,
       pushDeliveries: 1,
+      gameAdjustments: 0,
       completedSessions: 0,
       purgedAccounts: 0,
     });

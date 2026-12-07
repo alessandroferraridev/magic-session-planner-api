@@ -151,6 +151,11 @@ export async function purgeDeletion(
   );
   const row = rows[0];
   if (!row) return false;
+  // Scoreboards keep the numbers and show "Deleted player" (scoreboard.md).
+  await tx.query(
+    `UPDATE game_side_members SET display_name = NULL WHERE user_id = $1`,
+    [row.user_id],
+  );
   await tx.query(`DELETE FROM users WHERE id = $1 AND status = 'deleting'`, [
     row.user_id,
   ]);

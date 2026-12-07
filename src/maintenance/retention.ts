@@ -22,6 +22,11 @@ export const RETENTION = {
   pushDeviceInactivityMs: 90 * DAY,
   /** Per-device delivery diagnostics (tickets, receipts, errors). */
   pushDeliveryMs: 7 * DAY,
+  /**
+   * Scoreboard batch receipts: 30 days after the session end. Batches are
+   * accepted until the end plus 24 hours, so 31 days after the last one.
+   */
+  gameAdjustmentMs: 31 * DAY,
 } as const;
 
 /** Rows deleted per table per run: bounded serverless-friendly batches. */
@@ -36,6 +41,7 @@ export interface RetentionResult {
   notifications: number;
   pushDevices: number;
   pushDeliveries: number;
+  gameAdjustments: number;
   completedSessions: number;
   purgedAccounts: number;
 }
@@ -128,6 +134,13 @@ export async function runRetention(
       'push_deliveries',
       'created_at < $1',
       [ago(RETENTION.pushDeliveryMs)],
+      batch,
+    ),
+    gameAdjustments: await deleteBatch(
+      tx,
+      'game_adjustments',
+      'applied_at < $1',
+      [ago(RETENTION.gameAdjustmentMs)],
       batch,
     ),
     // Safety net for lost completion schedules (games ended over an hour ago).
