@@ -59,7 +59,7 @@ describe('format catalogue and suggestions over HTTP', () => {
     const res = await http().get('/v1/formats').set(user.auth).expect(200);
     expect(res.body.revision).toBe(FORMAT_CATALOGUE.revision);
     expect(res.body.formats).toHaveLength(FORMAT_CATALOGUE.definitions.length);
-    expect(res.body.officialHub).toHaveLength(26);
+    expect(res.body.officialHub).toHaveLength(25);
     expect(res.headers['cache-control']).toBe('private, max-age=3600');
     const etag = res.headers.etag as string;
     expect(etag).toBe(`"formats-${FORMAT_CATALOGUE.revision}-1"`);
@@ -81,14 +81,26 @@ describe('format catalogue and suggestions over HTTP', () => {
       'commander',
     );
 
+    const highlander = await http()
+      .get('/v1/formats?q=Highlander')
+      .set(user.auth)
+      .expect(200);
+    expect(highlander.body.resolution).toMatchObject({
+      kind: 'choice',
+      codes: [
+        'canadian-highlander',
+        'australian-highlander',
+        'european-highlander',
+      ],
+    });
+
+    // Brawl was removed from the catalogue on 7 December 2026.
     const brawl = await http()
       .get('/v1/formats?q=Brawl')
       .set(user.auth)
       .expect(200);
-    expect(brawl.body.resolution).toMatchObject({
-      kind: 'choice',
-      codes: ['standard-brawl', 'arena-brawl', 'arena-competitive-brawl'],
-    });
+    expect(brawl.body.resolution).toEqual({ kind: 'none' });
+    expect(brawl.body.formats).toEqual([]);
 
     const cubes = await http()
       .get('/v1/formats?family=cube&medium=paper&lifecycle=active&limit=2')
