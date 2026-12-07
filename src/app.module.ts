@@ -14,6 +14,7 @@ import {
 import { AccountModule } from './account/account.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PushModule, type PushOptions } from './push/push.module.js';
+import { ScoreboardModule } from './scoreboard/scoreboard.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
 import {
   PlacesModule,
@@ -75,6 +76,7 @@ export class AppModule {
         CommandsModule.register(options.commands),
         PushModule.register(options.push),
         SessionsModule,
+        ScoreboardModule,
         NotificationsModule,
         AccountModule,
         ...(probe ? [DiagnosticsModule.register(options.diagnostics)] : []),

@@ -13,6 +13,7 @@ import { PushDelivery1765497600000 } from './1765497600000-PushDelivery.js';
 import { UserBlocks1765584000000 } from './1765584000000-UserBlocks.js';
 import { AccountDeletion1765670400000 } from './1765670400000-AccountDeletion.js';
 import { WebPlatform1765756800000 } from './1765756800000-WebPlatform.js';
+import { SessionScoreboard1765843200000 } from './1765843200000-SessionScoreboard.js';
 
 /**
  * Ordered list of migrations. Migrations are registered explicitly (no file
@@ -35,4 +36,5 @@ export const migrations = [
   UserBlocks1765584000000,
   AccountDeletion1765670400000,
   WebPlatform1765756800000,
+  SessionScoreboard1765843200000,
 ];

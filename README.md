@@ -275,6 +275,21 @@ Push is best effort through the Expo push service (`expo-server-sdk`, FCM for An
 - **Diagnostics.** `push_deliveries` keeps per-device status, attempts, ticket and error for 7 days.
 - `APP_ENV=test` (HTTP suites, device E2E server) runs the same delivery steps in-process through a recording transport and never reaches Expo.
 
+## Session games and scoreboard (roadmap step 5c)
+
+Rules: [scoreboard.md](https://github.com/alessandroferraridev/magic-session-planner-docs/blob/dev/scoreboard.md). Module `src/scoreboard`; tables `session_guests`, `session_games`, `game_sides`, `game_side_members`, `game_commander_damage`, `game_adjustments`.
+
+| Route                                                      | Notes                                                                                                                             |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/sessions/:id/games`                               | Games, guests, eligible players, suggested defaults (`startingLife`, `commanderDamage`, `teamSize`), `canChange` and the summary  |
+| `POST /v1/sessions/:id/games`                              | `Idempotency-Key` (UUIDv7); 1-8 sides, at most 16 people, each the host, an approved participant or a guest; 30 games per session |
+| `GET /v1/sessions/:id/games/:gameId`                       | Refresh one game                                                                                                                  |
+| `POST /v1/sessions/:id/games/:gameId/adjustments`          | `{ operationId, changes }`, 1-20 deltas of ±999; a replayed `operationId` is not applied again; 120 batches per minute per user   |
+| `PATCH /v1/sessions/:id/games/:gameId`                     | `expectedVersion` + `finish` / `draw` / `reopen` / `void` / `startingLife`                                                        |
+| `POST`/`PATCH`/`DELETE /v1/sessions/:id/guests[/:guestId]` | 20 guests per session; a guest who played can only be renamed                                                                     |
+
+Only the host and approved participants (with a reachable host) see the games; others get `404`. Writes are allowed for published or completed sessions until the end plus 24 hours (`SCOREBOARD_CLOSED` otherwise). No notifications or push.
+
 ## Discovery: nearby games (roadmap step 4)
 
 | Route                       | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                 |

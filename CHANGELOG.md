@@ -6,6 +6,7 @@ All notable changes to the Magic Session Planner API. Versions follow [Semantic 
 
 ### Added
 
+- Session games and scoreboard (docs roadmap step 5c): `GET`/`POST /sessions/:id/games`, `GET`/`PATCH /sessions/:id/games/:gameId` (finish, draw, reopen, void, starting life with `expectedVersion`), `POST .../adjustments` (life, poison and commander-damage deltas applied once per UUIDv7 `operationId`), `POST`/`PATCH`/`DELETE /sessions/:id/guests`. Host and approved participants only; changes until the session end plus 24 hours; defaults from the format snapshot; session summary computed on read; deleted accounts shown as "Deleted player"; 31-day retention of batch receipts.
 - Seat requests, withdrawal, host approval/rejection, participant lists and slot assignments, with capacity recounted under the session lock (#22).
 - In-app notifications with per-user sync revisions, `GET /me/snapshot`, inbox pages and read acknowledgements; 90-day inbox retention (#23).
 - Seat requests and host decisions as durable commands: `Idempotency-Key`, `202` with the operation, `GET /me/operations/:id`, superseding on withdrawal, three open commands per user (#24).

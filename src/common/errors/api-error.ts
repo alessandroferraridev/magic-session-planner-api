@@ -53,6 +53,13 @@ export const ErrorCode = {
   SLOT_UNAVAILABLE: 'SLOT_UNAVAILABLE',
   OPERATION_SUPERSEDED: 'OPERATION_SUPERSEDED',
   COMMAND_LIMIT_REACHED: 'COMMAND_LIMIT_REACHED',
+  SCOREBOARD_CLOSED: 'SCOREBOARD_CLOSED',
+  GAME_LIMIT_REACHED: 'GAME_LIMIT_REACHED',
+  GUEST_LIMIT_REACHED: 'GUEST_LIMIT_REACHED',
+  GUEST_IN_USE: 'GUEST_IN_USE',
+  MEMBER_NOT_ELIGIBLE: 'MEMBER_NOT_ELIGIBLE',
+  DUPLICATE_MEMBER: 'DUPLICATE_MEMBER',
+  GAME_FINISHED: 'GAME_FINISHED',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -166,6 +173,14 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     'A later withdrawal replaced this request before it ran',
   COMMAND_LIMIT_REACHED:
     'You have too many actions in progress; wait for one to finish',
+  SCOREBOARD_CLOSED: 'The games of this session can no longer be changed',
+  GAME_LIMIT_REACHED: 'This session has the maximum number of games',
+  GUEST_LIMIT_REACHED: 'This session has the maximum number of guests',
+  GUEST_IN_USE: 'This guest played a game; rename it instead',
+  MEMBER_NOT_ELIGIBLE:
+    'Only the host, approved players and guests of the session can play',
+  DUPLICATE_MEMBER: 'A person can be on only one side of a game',
+  GAME_FINISHED: 'This game is over; reopen it to change the counters',
 };
 
 export function codeForStatus(status: number): ErrorCode {
