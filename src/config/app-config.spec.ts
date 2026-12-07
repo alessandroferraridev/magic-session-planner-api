@@ -58,6 +58,7 @@ describe('loadConfig', () => {
         credentialKey: null,
       },
       places: { geoapifyApiKey: null },
+      web: { allowedOrigins: ['http://localhost:8081'] },
       commands: { probeEnabled: false, digestKey: null },
     });
     expect(Object.isFrozen(config)).toBe(true);
@@ -115,6 +116,38 @@ describe('loadConfig', () => {
         DATABASE_SSL: 'true',
       }),
     ).not.toThrow();
+  });
+
+  it('parses exact web origins for CORS', () => {
+    const tls = { ...base, ...remoteAuth, DATABASE_SSL: 'true' };
+    expect(
+      loadConfig({
+        ...tls,
+        APP_ENV: 'staging',
+        WEB_ALLOWED_ORIGINS:
+          ' https://msp-web-staging.vercel.app , https://msp-web-staging.vercel.app/',
+      }).web,
+    ).toEqual({ allowedOrigins: ['https://msp-web-staging.vercel.app'] });
+    // No default outside local development.
+    expect(
+      loadConfig({ ...tls, APP_ENV: 'staging' }).web.allowedOrigins,
+    ).toEqual([]);
+    expect(loadConfig({ ...base, APP_ENV: 'test' }).web.allowedOrigins).toEqual(
+      [],
+    );
+    for (const bad of [
+      'https://*.vercel.app',
+      'http://msp-web-staging.vercel.app',
+      'https://msp.vercel.app/app',
+      'https://user:pw@msp.vercel.app',
+      'not a url',
+    ]) {
+      expect(
+        problemsOf({ ...tls, APP_ENV: 'staging', WEB_ALLOWED_ORIGINS: bad }),
+      ).toEqual([
+        'WEB_ALLOWED_ORIGINS must list exact https origins without paths or wildcards',
+      ]);
+    }
   });
 
   it('disables API docs only for the production deployment environment', () => {

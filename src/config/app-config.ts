@@ -138,6 +138,16 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   GEOAPIFY_API_KEY?: string;
+
+  /**
+   * Comma-separated exact origins of the web app allowed by CORS (web.md),
+   * e.g. https://msp-web-staging.vercel.app. No wildcards; https outside
+   * local/test. Unset: no cross-origin access (local adds the Expo dev
+   * server origin).
+   */
+  @IsOptional()
+  @IsString()
+  WEB_ALLOWED_ORIGINS?: string;
 }
 
 export interface AppConfig {
@@ -170,6 +180,10 @@ export interface AppConfig {
   readonly places: {
     /** Null: geocoding is explicitly unavailable (no paid fallback). */
     readonly geoapifyApiKey: string | null;
+  };
+  readonly web: {
+    /** Exact origins allowed by CORS; empty disables cross-origin access. */
+    readonly allowedOrigins: readonly string[];
   };
   readonly commands: {
     /** Exposes /v1/diagnostics/command-probe and the Workflow routes. */
@@ -224,6 +238,43 @@ export function parseAuthProviders(
     .filter(Boolean);
   if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
   return ids.every((id) => isIdentityProviderId(id)) ? ids : null;
+}
+
+/** Expo's web dev server, allowed by default in local development only. */
+export const LOCAL_WEB_ORIGIN = 'http://localhost:8081';
+
+/**
+ * Parses WEB_ALLOWED_ORIGINS into exact, normalized origins. Returns
+ * 'invalid' for wildcards, paths, credentials or (when `httpsOnly`) http.
+ */
+export function parseWebOrigins(
+  value: string | undefined,
+  httpsOnly: boolean,
+): string[] | 'invalid' {
+  const items = (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const origins: string[] = [];
+  for (const item of items) {
+    let url: URL;
+    try {
+      url = new URL(item);
+    } catch {
+      return 'invalid';
+    }
+    const allowed = httpsOnly ? ['https:'] : ['https:', 'http:'];
+    if (
+      !allowed.includes(url.protocol) ||
+      item.includes('*') ||
+      url.username ||
+      url.password ||
+      url.origin !== item.replace(/\/$/, '')
+    )
+      return 'invalid';
+    if (!origins.includes(url.origin)) origins.push(url.origin);
+  }
+  return origins;
 }
 
 export class ConfigValidationError extends Error {
@@ -317,6 +368,13 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
     }
   }
 
+  const webOrigins = parseWebOrigins(env.WEB_ALLOWED_ORIGINS, remote);
+  if (webOrigins === 'invalid') {
+    problems.push(
+      `WEB_ALLOWED_ORIGINS must list exact ${remote ? 'https' : 'http(s)'} origins without paths or wildcards`,
+    );
+  }
+
   if (remote && env.DATABASE_SSL !== true) {
     problems.push('DATABASE_SSL must be true in staging and production');
   }
@@ -348,6 +406,15 @@ export function loadConfig(raw: NodeJS.ProcessEnv): AppConfig {
     }),
     places: Object.freeze({
       geoapifyApiKey: env.GEOAPIFY_API_KEY?.trim() || null,
+    }),
+    web: Object.freeze({
+      allowedOrigins: Object.freeze(
+        webOrigins === 'invalid'
+          ? []
+          : env.APP_ENV === 'local' && webOrigins.length === 0
+            ? [LOCAL_WEB_ORIGIN]
+            : webOrigins,
+      ),
     }),
     commands: Object.freeze({
       probeEnabled: env.COMMAND_PROBE_ENABLED,
